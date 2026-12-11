@@ -1,0 +1,21 @@
+{
+  "_comment": "Copied to <repo>/amberx.local.json by `amberx.py setup`. That copy is git-ignored: edit it, never this template. Leave a field empty when you do not want it used.",
+  "report_language": "vi",
+  "decided_by_label": "recruiter",
+  "company_display_name": "",
+  "office_location": "",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "email_signature": "",
+  "runs_dir": "",
+  "integrations": {
+    "job_posting": "auto",
+    "email": "file",
+    "calendar": "file",
+    "cv_source": "file"
+  },
+  "ocr": {
+    "tesseract_cmd": "",
+    "languages": "vie+eng",
+    "dpi": 300
+  }
+}

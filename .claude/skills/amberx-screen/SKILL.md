@@ -1,70 +1,94 @@
 ---
 name: amberx-screen
-description: Run the AmberX CV screening pipeline end to end for one job requisition - read CV and JD files (PDF, DOCX, TXT, MD), anonymise them behind a Privacy Gate, draft scoring criteria from the JD for the recruiter to approve, assess each anonymised CV against the criteria with quoted evidence, then score, rank and write an explainable report with the deterministic engine. Use when the user wants to screen, score, rank or shortlist candidates / CVs for a role ("chấm điểm CV", "lọc CV", "xếp hạng ứng viên", "screen these CVs"). Not for sourcing candidates, contacting candidates, or making the hiring decision.
+description: Run the AmberX recruiting workflow for one job requisition - intake with the hiring manager, JD check, criteria the recruiter approves, CV screening (PDF, DOCX, TXT, MD, scans via OCR, folders, ZIP) behind a Privacy Gate, evidence-based assessment, deterministic scoring and ranking, Excel / Word / PDF reports, screening-call questions, a LinkedIn job post draft, interview kits, debriefs and an audit log of the recruiter's decisions. Use when the user wants to screen, score, rank or shortlist CVs, check or post a JD, prepare interviews or record hiring decisions ("chấm điểm CV", "lọc CV", "xếp hạng ứng viên", "kiểm tra JD", "đăng tin", "bộ câu hỏi phỏng vấn", "screen these CVs"). Not for sourcing candidates, contacting candidates, or making the hiring decision.
 ---
 
-# AmberX screening skill
+# AmberX skill v2.0
 
-This skill is phase 1 of [05-Product-Strategy/05](../../../05-Product-Strategy/05-ta-automation-research_EN.md). The machine runs the whole flow and stops at two human gates: (1) the recruiter approves the criteria, (2) the recruiter decides who goes forward. Every number comes from the engine, never from you (AD-1, spec 03).
+The machine runs the flow and stops wherever a person must decide: the recruiter approves the criteria (Gate 1), posts the job, decides who goes forward, and gives every interview rating. Every number comes from the engine, never from you (AD-1, spec 03). The plan behind this skill is [05-Product-Strategy/05](../../../05-Product-Strategy/05-ta-automation-research_EN.md); what changed in 2.0 is in [06](../../../05-Product-Strategy/06-amberx-2.0_EN.md).
 
-Talk to the user in their language (usually Vietnamese).
+Talk to the user in their language (usually Vietnamese). Works on any machine and any Claude account: nothing here depends on who is signed in (see [references/integrations.md](references/integrations.md)).
 
 ## Hard rules
 
-1. **Read only two kinds of candidate content:** `01-input/jd/jd.md`, and `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/candidates.csv` or `01-input/identity_vault.json`. They hold names and contacts. File names in `cv-raw/` also count, so don't list that folder. If you need a count, use `status`.
-2. **Never write a score, percentage, rank or hire/reject decision** into an analysis. The engine rejects them.
-3. **Never infer or mention protected attributes**: age, gender, ethnicity, religion, marital or family status, health, appearance, place of origin. This applies even when a CV seems to hint at them. Never propose a criterion based on one (the engine refuses those).
+1. **Read only two kinds of candidate content:** `01-input/jd/jd.md`, and `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/candidates.csv` or `01-input/identity_vault.json`. They hold names and contacts. File names in `cv-raw/` (and inside ZIPs there) also count, so don't list that folder. If you need a count, use `status`.
+2. **Never write a score, percentage, rank, rating or hire/reject decision** into an analysis, an interview kit or a debrief. The engine rejects scores in analyses; ratings in kits and debriefs are filled in by people.
+3. **Never infer or mention protected attributes**: age, gender, ethnicity, religion, marital or family status, health, appearance, place of origin. This applies even when a CV or interview note seems to hint at them. Never propose a criterion, a job-post requirement or an interview question based on one.
 4. **Missing information is not a negative finding.** Mark it `unknown` / `missing` and add it to `why_not_items` as `validation_needed`.
 5. **Every quote must be copied verbatim from the ai_cv file.** The engine drops quotes it cannot find. When more than half are dropped, the whole analysis is rejected.
-6. **Do not reject, email or contact anyone, and do not mark anyone as shortlisted.** The report is decision support. The recruiter decides.
-7. **Real candidate data:** before running on real CVs, confirm with the user that they are allowed to process them here. CVs from an employer need that employer's permission. Do not commit anything under `runs/`; it is git-ignored on purpose.
+6. **Do not reject, email or contact anyone, do not post anything, and do not record a decision on your own.** `decide` is run only with the decision and reason the user gave you, in their words. Posting a job is the user's click.
+7. **Real candidate data:** before running on real CVs, confirm with the user that they are allowed to process them here. CVs from an employer need that employer's permission. Do not commit anything under `runs/` or `amberx.local.json`; both are git-ignored on purpose.
 
 ## Commands
 
-All from the repo root. `RUN=REQ-…` is the requisition id.
+All from the repo root. `RUN=REQ-…` is the requisition id. `A` below stands for `python -I .claude/skills/amberx-screen/scripts/amberx.py`.
 
-```
-python -I .claude/skills/amberx-screen/scripts/amberx.py init    $RUN
-python -I .claude/skills/amberx-screen/scripts/amberx.py prepare $RUN
-python -I .claude/skills/amberx-screen/scripts/amberx.py status  $RUN
-python -I .claude/skills/amberx-screen/scripts/amberx.py score   $RUN
-```
-
-The run folder is `runs/$RUN/`. It has the same layout as `07-Pilot-Test-Run/`.
+| Command | Does |
+|---|---|
+| `A setup` | First time on a machine: writes `amberx.local.json` (git-ignored) and runs `doctor` |
+| `A doctor` | Checks Python, libraries, OCR, fonts, settings; prints what to install |
+| `A init $RUN` | Creates `runs/$RUN/` |
+| `A prepare $RUN` | Files → text (OCR for scans) → anonymise → Privacy Gate |
+| `A jdcheck $RUN` | Advisory JD check: discriminatory wording, missing info, criteria the JD never mentions |
+| `A status $RUN` | What is done, what is TODO, each candidate's latest decision |
+| `A score $RUN` | Validates your output, scores, ranks, writes the markdown report |
+| `A export $RUN` | CSV, Excel, Word, PDF report + screening call sheet in `07-report/` |
+| `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/hired/withdrawn> --reason "…" [--stage …] [--source …]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
+| `A kit $RUN` | Intake, interview kit and debrief templates in `08-hiring/` |
 
 ## Workflow
 
-### 1. Set up
+### 0. First run on this machine
+If `amberx.local.json` does not exist at the repo root, run `setup` and show the user the doctor output. **MISSING** lines block the run; **OPTIONAL** lines only disable one feature (OCR, Excel, PDF), and the output says which. Do not install anything without the user's yes.
+
+### 1. Set up the requisition
 Run `init`. Tell the user to put files in two places:
-- the JD file in `runs/$RUN/01-input/jd/`
-- the CV files in `runs/$RUN/01-input/cv-raw/` (pdf, docx, txt, md)
+- the JD in `runs/$RUN/01-input/jd/` (pdf, docx, txt, md, xlsx). If they paste the JD in chat, save it as `01-input/jd/jd-pasted.txt`.
+- the CVs in `runs/$RUN/01-input/cv-raw/` (pdf, docx, txt, md, png, jpg). Sub-folders and `.zip` files are read too.
 
-They can also add `01-input/candidates.csv` with the columns `file,full_name`. That file gives each CV's name to the anonymiser, which is the most reliable way to mask names in PDFs without a "Họ tên:" label. Wait until they say the files are in place.
+They can also add `01-input/candidates.csv` with the columns `file,full_name` (the base file name is enough, also for files inside a ZIP). It is the most reliable way to mask names in PDFs without a "Họ tên:" label. Wait until they say the files are in place.
 
-### 2. Prepare
-Run `prepare`. It prints one line per CV: the PII categories removed and the gate result. For a **blocked** CV, tell the user which categories remain (the output names categories only) and that the source file must be fixed or the name added to `candidates.csv`. Never try to fix it yourself by reading the original. `no_text_layer` means the PDF is a scan; OCR is not supported yet.
+### 2. Intake (optional, C1)
+If the user has notes from the hiring manager, or wants to run the intake now, run `kit` and follow [references/hiring-workflow.md](references/hiring-workflow.md) § C1.
 
-### 3. Draft the criteria → GATE 1
-Read `01-input/jd/jd.md` and fill in `03-config/requisition.json`, starting from the template that `init` wrote. The field rules are in [references/requisition-guide.md](references/requisition-guide.md). Then show the user a compact table with four parts: criteria and weights, the mandatory rules with their `failure_action`, the band thresholds, and the two open formula issues listed in the guide. **Stop and wait for explicit approval.** Apply the user's changes. Only once they approve, set `approval.approved_by` to `"recruiter"`, set `approval.approved_at` to today's ISO date, and put their changes in `notes`. `score` refuses to run without this.
+### 3. Prepare
+Run `prepare`. It prints one line per CV: the PII categories removed and the gate result.
+- **Blocked** CV: tell the user which categories remain (the output names categories only) and that the source file must be fixed or the name added to `candidates.csv`. Never try to fix it yourself by reading the original.
+- `needs_ocr`: a scan or an image and Tesseract is not installed; `doctor` prints the install command.
+- `read by OCR`: OCR text can contain misread words. Ask the user to skim that `ai_cv.md` before you assess it.
 
-### 4. Assess each CV
+### 4. JD check, criteria → GATE 1
+1. Run `jdcheck` and show its findings. A **block** finding (discriminatory wording) must be raised with the user; the JD should be fixed before it is posted.
+2. Read `01-input/jd/jd.md` (and `08-hiring/intake.md` if filled in) and fill in `03-config/requisition.json`, starting from the template that `init` wrote. The field rules are in [references/requisition-guide.md](references/requisition-guide.md).
+3. Run `jdcheck` again: it now also warns about criteria the JD never mentions (candidates cannot know to show them).
+4. Show the user a compact table with four parts: criteria and weights, the mandatory rules with their `failure_action`, the band thresholds, and the two open formula issues listed in the guide. **Stop and wait for explicit approval.** Apply the user's changes. Only once they approve, set `approval.approved_by` to `decided_by_label` from `amberx.local.json` (default `"recruiter"`), set `approval.approved_at` to today's ISO date, and put their changes in `notes`. `score` refuses to run without this.
+
+### 5. Job post (optional, B3)
+If the user wants to post the job, follow [references/integrations.md](references/integrations.md) § Job post. Preview at most; the user posts.
+
+### 6. Assess each CV
 For every approved `CAND-*.ai_cv.md`, read only that file, then write two things:
 - an entry in `02-anonymized/parsed_profiles.json`
 - `04-ai-analysis/CAND-NNN.json`
 
 The contract for both is in [references/analysis-contract.md](references/analysis-contract.md). Assess the evidence against `expected_value`. The weights are not your concern. Do one CV at a time, and don't carry impressions from one CV into the next. Run `status` to see what is still TODO.
 
-### 5. Score
-Run `score`. If a candidate comes back `ai_failed` or `parsed_profiles: …`, fix that one file **once** (re-read its ai_cv, correct the quotes or the fields) and score again. If it fails a second time, leave it failed and report it.
+### 7. Score and export
+Run `score`. If a candidate comes back `ai_failed` or `parsed_profiles: …`, fix that one file **once** (re-read its ai_cv, correct the quotes or the fields) and score again. If it fails a second time, leave it failed and report it. Then run `export`.
 
-### 6. Report back
+### 8. Report back
 Give the user:
-- the path to the report in `07-report/`
+- the files in `07-report/` (Excel to filter, Word/PDF for the hiring manager, the screening call sheet)
 - the ranking table (id, score, band, confidence, mandatory status)
-- what needs a human look: low confidence, many `unknown` criteria, hard-rejected candidates (still shown, with reasons), and the `why_not_items` to verify in a screening call
+- what needs a human look: low confidence, many `unknown` criteria, hard-rejected candidates (still shown, with reasons), and the questions in the call sheet
 
-End by reminding them that the shortlist decision is theirs. Mention that changing weights only needs `score` again, with no re-assessment.
+End by reminding them that the shortlist decision is theirs, and how to record it: `decide $RUN CAND-NNN shortlist --reason "…"` (a reason is required; names, contacts and protected attributes are refused). Changing weights only needs `score` and `export` again, with no re-assessment.
+
+### 9. Interviews (C2, C3)
+After Gate 1, `kit` writes the interview kit; after a `shortlist` / `advance` decision it writes a debrief template for that candidate. Fill them in following [references/hiring-workflow.md](references/hiring-workflow.md). If the Hiring Interviews plugin is installed, use its skills for the same steps.
 
 ## Known limits (say so when relevant)
 - Name masking uses regex. It covers the name label, `candidates.csv` and a first-line guess, plus unaccented and reversed forms of the name. There is no NER yet (spec 06), so ask the user to skim one `ai_cv.md` per batch.
-- The 8 formula issues in `07-Pilot-Test-Run/07-report/REQ-2026-001_findings_EN.md` are not decided yet. The scores follow the current spec 03 formula.
+- OCR quality depends on the scan. Tesseract needs its Vietnamese language data (`vie`).
+- The 8 formula issues in `07-Pilot-Test-Run/07-report/REQ-2026-001_findings_EN.md` are not decided yet. The scores follow the current spec 03 formula. Do not use the scores on real candidates before the user has decided findings #2, #3, #8 and #15.
+- Email drafts and interview scheduling are not part of v2.0.

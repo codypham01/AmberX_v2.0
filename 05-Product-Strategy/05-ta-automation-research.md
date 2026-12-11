@@ -122,7 +122,7 @@ Cột **Giai đoạn** là thứ tự đề xuất ở §6. ❌ là việc khôn
 | Giai đoạn | Nội dung | Hình thức | Điều kiện để bắt đầu |
 |---|---|---|---|
 | **1 — Tự động hoá luồng chấm điểm** | Đọc PDF/DOCX → ẩn danh → Claude đọc JD và CV → kiểm tra → chấm → báo cáo, chạy bằng một lệnh. **Đã dựng 2026-12-10:** [`amberx-screen`](../.claude/skills/amberx-screen/SKILL.md), kết quả chạy thử ở [phát hiện pilot](../07-Pilot-Test-Run/07-report/REQ-2026-001_phat-hien-sau-chay-thu.md) #11–15 | Claude Code skill trong repo, không cần API key | Không có. Chỉ dùng dữ liệu giả lập |
-| 2 — Quanh bước chấm điểm | Intake, bộ câu hỏi phỏng vấn, tóm tắt feedback, trạng thái pipeline, consent | Mở rộng skill + spec mới | Quyết định 8 phát hiện về công thức điểm |
+| 2 — Quanh bước chấm điểm | Intake, bộ câu hỏi phỏng vấn, tóm tắt feedback, trạng thái pipeline, consent. **Phần không cần DB đã dựng 2026-12-11 trong AmberX 2.0:** [06](06-amberx-2.0.md) | Mở rộng skill + spec mới | Quyết định 8 phát hiện về công thức điểm |
 | 3 — Liên lạc và lịch | Xếp lịch, thư, nhắc, metrics, kết quả thử việc | Cần kết nối lịch và email | Có DB (Neon) và consent |
 | 4 — Tích hợp ngoài | Job board, ATS, offer, dải lương | Backend gọi Anthropic API (spec 04) | Có khách hàng hoặc đối tác thật |
 

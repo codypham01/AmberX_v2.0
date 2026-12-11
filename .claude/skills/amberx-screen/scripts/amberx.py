@@ -1,34 +1,140 @@
-"""AmberX screening pipeline - one entry point for the amberx-screen skill.
+"""AmberX screening pipeline - one entry point for the amberx-screen skill (v2.0).
 
-  python -I amberx.py init    REQ-ID   create runs/REQ-ID/ with the folder layout
-  python -I amberx.py prepare REQ-ID   files -> text -> anonymise -> Privacy Gate
-  python -I amberx.py status  REQ-ID   what is done, what Claude / the recruiter still owes
-  python -I amberx.py score   REQ-ID   validate Claude's output, score, rank, write the report
+  setup                 write amberx.local.json (per machine, git-ignored) if missing
+  doctor                check Python, libraries, OCR, fonts, settings; say what is missing
+  init     REQ-ID       create runs/REQ-ID/ with the folder layout
+  prepare  REQ-ID       files (also folders, ZIPs, scans) -> text -> anonymise -> Privacy Gate
+  jdcheck  REQ-ID       advisory JD check: discriminatory wording, missing info, criteria not in the JD
+  status   REQ-ID       what is done, what Claude / the recruiter still owes
+  score    REQ-ID       validate Claude's output, score, rank, write the markdown report
+  export   REQ-ID       CSV, Excel, Word, PDF report and the screening call sheet
+  decide   REQ-ID CAND-NNN DECISION --reason "..."   record the recruiter's decision (audit log)
+  kit      REQ-ID       intake, interview kit and debrief templates for Claude to fill in
 
 Output never contains candidate names, contacts or file names: only CAND-NNN ids
-and PII categories. Runs live in <repo>/runs/, which is git-ignored.
+and PII categories. Runs live in <repo>/runs/ (or runs_dir in amberx.local.json),
+which is git-ignored.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import platform
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import anonymize  # noqa: E402
+import decisions  # noqa: E402
+import export  # noqa: E402
+import hiring  # noqa: E402
 import ingest  # noqa: E402
+import jdcheck  # noqa: E402
+import localcfg  # noqa: E402
 import score  # noqa: E402
 
-REPO = HERE.parents[3]
+VERSION = "2.0"
+REPO = localcfg.REPO
 LAYOUT = ["01-input/jd", "01-input/cv-raw", "01-input/cv-original", "02-anonymized", "03-config",
-          "04-ai-analysis", "06-output/scores", "07-report"]
+          "04-ai-analysis", "06-output/scores", "07-report", "08-hiring", "09-outbox"]
 
 
 def run_dir(args) -> Path:
-    base = Path(args.runs_dir) if args.runs_dir else REPO / "runs"
+    base = Path(args.runs_dir) if args.runs_dir else localcfg.runs_dir()
     return base / args.req
+
+
+def need_run(args) -> Path:
+    d = run_dir(args)
+    if not d.exists():
+        sys.exit(f"No run folder {d}; run `init {args.req}` first.")
+    return d
+
+
+def cmd_setup(args):
+    if localcfg.PATH.exists():
+        print(f"{localcfg.PATH.name} already exists; edit it to change settings.")
+    else:
+        t = localcfg.defaults()
+        t.pop("_comment", None)
+        localcfg.PATH.write_text(json.dumps(t, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {localcfg.PATH} (git-ignored). Fill in company_display_name, office_location and")
+        print("email_signature if you want them in drafts; leave them empty otherwise.")
+    cmd_doctor(args)
+
+
+def cmd_doctor(args):
+    rows, required_ok = [], True
+
+    def line(level, what, detail=""):
+        rows.append(f"[{level:<8}] {what}{' - ' + detail if detail else ''}")
+
+    py = sys.version_info
+    if py >= (3, 10):
+        line("OK", f"Python {platform.python_version()}")
+    else:
+        required_ok = False
+        line("MISSING", f"Python {platform.python_version()}", "need 3.10 or newer")
+    for mod, need, why, hint in (
+            ("pypdf", True, "read PDF CVs", "pip install pypdf"),
+            ("openpyxl", False, "Excel export (CSV is written without it)", "pip install openpyxl"),
+            ("reportlab.platypus", False, "PDF export (Word is written without it)", "pip install reportlab pillow"),
+            ("pypdfium2", False, "OCR of scanned PDFs (renders pages)", "pip install pypdfium2")):
+        try:
+            __import__(mod)
+            line("OK", mod.split(".")[0], why)
+        except ImportError:
+            required_ok &= not need
+            line("MISSING" if need else "OPTIONAL", mod.split(".")[0], f"{why}; install: {hint}")
+    cfg = localcfg.load()
+    exe = ingest.find_tesseract(cfg)
+    if exe:
+        langs = ingest.tesseract_languages(exe)
+        want = (cfg.get("ocr") or {}).get("languages", "vie+eng").split("+")
+        miss = [l for l in want if l not in langs]
+        line("OK" if not miss else "OPTIONAL", "Tesseract OCR",
+             "languages ok" if not miss else f"missing language data: {', '.join(miss)} (install the 'vie' traineddata)")
+    else:
+        hint = {"Windows": "winget install UB-Mannheim.TesseractOCR (tick Vietnamese), or set ocr.tesseract_cmd",
+                "Darwin": "brew install tesseract tesseract-lang"}.get(platform.system(), "apt install tesseract-ocr tesseract-ocr-vie")
+        line("OPTIONAL", "Tesseract OCR", f"scanned PDFs and image CVs are skipped without it; install: {hint}")
+    font = export.find_font()
+    line("OK" if font else "OPTIONAL", "Unicode font for PDF export", Path(font).name if font else "no Arial/DejaVu found")
+    if localcfg.PATH.exists():
+        probs = localcfg.problems(cfg)
+        line("OK" if not probs else "FIX", "amberx.local.json", "; ".join(probs))
+    else:
+        line("OPTIONAL", "amberx.local.json", "not created; defaults are used. Run `setup` to create it")
+    rd = localcfg.runs_dir(cfg)
+    try:
+        rd.mkdir(parents=True, exist_ok=True)
+        line("OK", "runs folder writable", str(rd))
+    except OSError as e:
+        required_ok = False
+        line("MISSING", "runs folder writable", f"{rd}: {type(e).__name__}")
+    if shutil.which("git"):
+        r = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(rd / "x")], capture_output=True)
+        r2 = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(localcfg.PATH)], capture_output=True)
+        inside = str(rd.resolve()).startswith(str(REPO.resolve()))
+        if inside and r.returncode != 0:
+            required_ok = False
+            line("MISSING", "runs/ is git-ignored", "add runs/ to .gitignore before using real CVs")
+        else:
+            line("OK", "runs folder is not tracked by git")
+        line("OK" if r2.returncode == 0 else "FIX", "amberx.local.json is git-ignored")
+    for f in ("SKILL.md", "references/analysis-contract.md", "references/requisition-guide.md",
+              "references/requisition.template.json", "references/integrations.md", "references/hiring-workflow.md"):
+        if not (HERE.parent / f).exists():
+            required_ok = False
+            line("MISSING", f"skill file {f}")
+    print(f"AmberX skill v{VERSION} on {platform.system()} {platform.release()}")
+    print("\n".join(rows))
+    print("\nReady." if required_ok else "\nNot ready: fix the MISSING lines.")
+    if not required_ok:
+        sys.exit(1)
 
 
 def cmd_init(args):
@@ -42,21 +148,27 @@ def cmd_init(args):
         t["requisition_id"] = args.req
         cfg.write_text(json.dumps(t, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Run folder: {d}")
-    print("Next: put the JD in 01-input/jd/ and CV files (pdf, docx, txt, md) in 01-input/cv-raw/,")
+    print("Next: put the JD in 01-input/jd/ (pdf, docx, txt, md, xlsx; pasted text -> save as a .txt there)")
+    print("and the CVs in 01-input/cv-raw/ (pdf, docx, txt, md, png, jpg; sub-folders and .zip files are fine),")
     print("optionally 01-input/candidates.csv (columns: file,full_name), then run `prepare`.")
 
 
 def cmd_prepare(args):
-    d = run_dir(args)
-    if not d.exists():
-        sys.exit(f"No run folder {d}; run `init {args.req}` first.")
+    d = need_run(args)
+    cfg = localcfg.load()
     jd = ingest.ingest_jd(d)
     print(f"JD: {'01-input/jd/jd.md' if jd else 'MISSING - put the JD file in 01-input/jd/'}")
-    for r in ingest.ingest_cvs(d):
+    needs_ocr = 0
+    for r in ingest.ingest_cvs(d, cfg):
         if r["candidate_id"] is None:
-            print(f"skip: unsupported file type {r['ext']}")
+            print(f"skip: {r['status']}" + (f" ({r['ext']})" if r["ext"] != r["status"] else ""))
+        elif r["status"] == "needs_ocr":
+            needs_ocr += 1
+            print(f"{r['candidate_id']}: scanned file, needs OCR - install Tesseract (see `doctor`), then re-run prepare")
         elif r["status"] != "ok":
             print(f"{r['candidate_id']}: ingest {r['status']}{' (' + r.get('error', '') + ')' if r.get('error') else ''}")
+        elif r.get("method") == "ocr":
+            print(f"{r['candidate_id']}: read by OCR ({r['chars']} chars) - check its ai_cv for OCR errors")
     results = anonymize.run(d, mask_grad_year=not args.keep_grad_year)
     ok = [r for r in results if r["ai_processing"] == "approved"]
     for r in results:
@@ -64,16 +176,41 @@ def cmd_prepare(args):
         print(f"{r['candidate_id']}: removed={r['pii_removed']} categories={r['pii_categories_detected']} "
               f"name_source={r['name_source']} gate={r['ai_processing']}{extra}")
     print(f"\n{len(ok)}/{len(results)} CV passed the Privacy Gate. Claude may read ONLY 02-anonymized/*.ai_cv.md.")
+    if needs_ocr:
+        print(f"{needs_ocr} scanned CV(s) waiting for OCR.")
+
+
+def cmd_jdcheck(args):
+    d = need_run(args)
+    if not (d / "01-input" / "jd" / "jd.md").exists():
+        ingest.ingest_jd(d)
+    if not (d / "01-input" / "jd" / "jd.md").exists():
+        sys.exit("No JD yet: put it in 01-input/jd/ first.")
+    cfg_p = d / "03-config" / "requisition.json"
+    req = json.loads(cfg_p.read_text(encoding="utf-8")) if cfg_p.exists() else None
+    findings = jdcheck.run(d, req, args.req)
+    for f in findings:
+        print(f"{f['level'].upper():<5} {f['rule']}: {f.get('match') or f.get('message')}")
+    blocks = sum(f["level"] == "block" for f in findings)
+    print(f"\n{len(findings)} finding(s), {blocks} blocking. Report: 07-report/{args.req}_jd-check.md")
 
 
 def cmd_status(args):
-    d = run_dir(args)
+    d = need_run(args)
     score.load(d)
     cfg_errs = score.check_config(require_approval=True)
     print("requisition.json:", "OK, approved" if not cfg_errs else "; ".join(cfg_errs))
     jd = d / "01-input" / "jd" / "jd.md"
     print("JD text:", "OK" if jd.exists() else "MISSING")
+    print("JD check:", "done" if (d / "07-report" / f"{args.req}_jd-check.md").exists() else "not run")
+    latest = decisions.latest(d)
+    vault_p = d / "01-input" / "identity_vault.json"
+    vault = json.loads(vault_p.read_text(encoding="utf-8")) if vault_p.exists() else {}
     rows = []
+    for cid, v in sorted(vault.items()):
+        st = (v.get("ingest") or {}).get("status")
+        if st and st != "ok":
+            rows.append(f"{cid}: not readable ({st})")
     for pr in sorted((d / "02-anonymized").glob("CAND-*.privacy_report.json")):
         rep = json.loads(pr.read_text(encoding="utf-8"))
         cid = rep["candidate_id"]
@@ -83,35 +220,84 @@ def cmd_status(args):
         prof = "ok" if not score.check_profile(cid) else "TODO"
         ana = "ok" if (d / "04-ai-analysis" / f"{cid}.json").exists() else "TODO"
         sc = "ok" if (d / "06-output" / "scores" / f"{cid}.score.json").exists() else "-"
-        rows.append(f"{cid}: profile={prof} analysis={ana} scored={sc}")
+        dc = latest.get(cid)
+        rows.append(f"{cid}: profile={prof} analysis={ana} scored={sc} decision="
+                    f"{dc['decision'] + '@' + dc['stage'] if dc else '-'}")
     print("\n".join(rows) if rows else "No CV prepared yet.")
 
 
 def cmd_score(args):
-    d = run_dir(args)
+    d = need_run(args)
     ranking, problems = score.main(d, require_approval=True)
     for p in problems:
         print("!", p)
     if ranking:
         cfg = json.loads((d / "03-config" / "requisition.json").read_text(encoding="utf-8"))
         print(f"\nReport: {d / '07-report' / (cfg['requisition_id'] + '_bao-cao-cham-diem.md')}")
+        print("Next: `export` for Excel / Word / PDF and the screening call sheet.")
     else:
         sys.exit(1)
 
 
+def cmd_export(args):
+    d = need_run(args)
+    if not (d / "06-output" / "ranking.json").exists():
+        sys.exit("Nothing scored yet: run `score` first.")
+    lang = args.lang or localcfg.load().get("report_language", "vi")
+    res = export.run(d, lang)
+    print(f"Written to {res['dir']}:")
+    for f in res["made"]:
+        print(f"  {f}")
+    for k, why in res["skipped"].items():
+        print(f"  ({k} skipped: {why})")
+
+
+def cmd_decide(args):
+    d = need_run(args)
+    by = localcfg.load().get("decided_by_label") or "recruiter"
+    try:
+        rec = decisions.record(d, args.cand, args.decision, args.reason, args.stage, args.source, by, args.note)
+    except ValueError as e:
+        sys.exit(f"Not recorded: {e}")
+    print(f"Recorded: {rec['candidate_id']} {rec['decision']} at {rec['stage']} ({rec['ts']}). "
+          f"Log: 06-output/decisions.jsonl")
+
+
+def cmd_kit(args):
+    d = need_run(args)
+    made = hiring.run(d)
+    print("Created:" if made else "Nothing new to create (existing files are kept).")
+    for f in made:
+        print(f"  {f}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--runs-dir", help="folder holding run folders (default: <repo>/runs)")
+    ap.add_argument("--runs-dir", help="folder holding run folders (default: runs_dir in amberx.local.json, else <repo>/runs)")
+    ap.add_argument("--version", action="version", version=f"amberx-screen {VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("init", "prepare", "status", "score"):
+    sub.add_parser("setup")
+    sub.add_parser("doctor")
+    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit"):
         p = sub.add_parser(name)
         p.add_argument("req", help="requisition id, e.g. REQ-2026-002")
         if name == "prepare":
             p.add_argument("--keep-grad-year", action="store_true", help="do not mask years in the Education section")
+        if name == "export":
+            p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
+        if name == "decide":
+            p.add_argument("cand", help="candidate id, e.g. CAND-003")
+            p.add_argument("decision", choices=decisions.DECISIONS)
+            p.add_argument("--reason", required=True, help="job-related reason; no names, contacts or protected attributes")
+            p.add_argument("--stage", default="screening", choices=decisions.STAGES)
+            p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
+            p.add_argument("--note")
     args = ap.parse_args()
-    if not args.req.replace("-", "").isalnum():
+    if hasattr(args, "req") and not args.req.replace("-", "").isalnum():
         sys.exit("requisition id may contain letters, digits and '-' only")
-    {"init": cmd_init, "prepare": cmd_prepare, "status": cmd_status, "score": cmd_score}[args.cmd](args)
+    {"setup": cmd_setup, "doctor": cmd_doctor, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
+     "status": cmd_status, "score": cmd_score, "export": cmd_export, "decide": cmd_decide,
+     "kit": cmd_kit}[args.cmd](args)
 
 
 if __name__ == "__main__":

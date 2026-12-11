@@ -122,7 +122,7 @@ The **Phase** column is the proposed order in §6. ❌ means not built.
 | Phase | Content | Form | Precondition |
 |---|---|---|---|
 | **1 — Automate the scoring flow** | Read PDF/DOCX → anonymise → Claude reads JD and CVs → validate → score → report, in one command. **Built 2026-12-10:** [`amberx-screen`](../.claude/skills/amberx-screen/SKILL.md), test-run results in the [pilot findings](../07-Pilot-Test-Run/07-report/REQ-2026-001_findings_EN.md) #11–15 | Claude Code skill in the repo, no API key | None. Simulated data only |
-| 2 — Around scoring | Intake, interview kit, feedback summary, pipeline status, consent | Extend the skill + new specs | Decide the 8 scoring-formula findings |
+| 2 — Around scoring | Intake, interview kit, feedback summary, pipeline status, consent. **The part that needs no database was built 2026-12-11 in AmberX 2.0:** [06](06-amberx-2.0_EN.md) | Extend the skill + new specs | Decide the 8 scoring-formula findings |
 | 3 — Communication and scheduling | Scheduling, letters, reminders, metrics, probation outcome | Needs calendar and email connections | A database (Neon) and consent |
 | 4 — External integrations | Job boards, ATS, offer, salary bands | Backend calling the Anthropic API (spec 04) | A real customer or partner |
 

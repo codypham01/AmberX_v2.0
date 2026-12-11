@@ -1,0 +1,10 @@
+# amberx-screen v2.0 - Python 3.10+
+# Required: reading PDF CVs
+pypdf>=4
+# Optional: Excel export (CSV is written without it)
+openpyxl>=3.1
+# Optional: PDF export (Word is written without it)
+reportlab>=4
+pillow>=10
+# Optional: OCR of scanned PDFs; also needs the Tesseract program (see INSTALL.md)
+pypdfium2>=4

@@ -3,7 +3,7 @@
   "requisition_id": "REQ-XXXX-XXX",
   "job_title": "",
   "criteria_version": 1,
-  "engine_version": "skill-0.1",
+  "engine_version": "skill-2.0",
   "scoring_template": "",
   "report_note": "> ⚠️ Claude chỉ đánh giá bằng chứng trên bản CV đã ẩn danh; điểm do engine tính. Khuyến nghị chỉ để tham khảo, recruiter là người quyết định.",
   "band_thresholds": { "excellent": 90, "strong": 80, "good": 70, "moderate": 60 },

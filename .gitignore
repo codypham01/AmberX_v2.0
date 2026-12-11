@@ -11,6 +11,8 @@ real-data/
 real-cvs/
 # Skill run folders (amberx-screen): hold CVs, the identity vault and outputs
 runs/
+# Per-machine settings of the amberx-screen skill (company name, signature, paths)
+amberx.local.json
 
 # Office / OS temp files
 ~$*
