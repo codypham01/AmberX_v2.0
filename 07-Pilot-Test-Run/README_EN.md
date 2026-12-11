@@ -20,7 +20,7 @@ The first trial run of the AmberX flow: **JD + CVs → anonymization → Privacy
 | `02-anonymized/parsed_profiles.json` | Deterministic fields from the parser (years, location…) | Hand (simulated parser) |
 | `03-config/requisition.json` | Criteria, weights, mandatory rules, band thresholds | Hand |
 | `04-ai-analysis/*.json` | Assessments per spec 04 §4.1 schema, no score | Hand (simulated Claude) |
-| `05-engine/` | `anonymize.py`, `score.py` | Code |
+| `05-engine/` | `anonymize.py`, `score.py`: run the shared engine in [`.claude/skills/amberx-screen/scripts`](../.claude/skills/amberx-screen/scripts) on this folder (no graduation-year masking, no requisition approval step, so the first run's results stay unchanged) | Code |
 | `06-output/` | Per-candidate scores and the ranking (JSON) | `score.py` |
 | `07-report/` | Vietnamese report, findings in VI + EN | `score.py` + hand |
 
@@ -31,6 +31,8 @@ python -I 05-engine/anonymize.py
 python -I 05-engine/score.py
 ```
 To try different weights or rules, edit `03-config/requisition.json` and re-run `score.py`; no AI call is needed (spec 03 §8).
+
+To run a new role with real CVs (PDF/DOCX), use the [`amberx-screen`](../.claude/skills/amberx-screen/SKILL.md) skill instead of editing this folder. The results of re-running the pilot through the skill are at the end of the [findings file](07-report/REQ-2026-001_findings_EN.md).
 
 To add a candidate: add `01-input/cv-original/CAND-00X.md`, an entry in `parsed_profiles.json`, and a file `04-ai-analysis/CAND-00X.json`.
 

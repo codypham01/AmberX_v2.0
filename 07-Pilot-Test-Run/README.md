@@ -20,7 +20,7 @@ Lần chạy thử đầu tiên của luồng AmberX: **JD + CV → ẩn danh ho
 | `02-anonymized/parsed_profiles.json` | Trường tất định từ parser (số năm, địa điểm…) | Tay (giả lập parser) |
 | `03-config/requisition.json` | Tiêu chí, trọng số, luật bắt buộc, ngưỡng band | Tay |
 | `04-ai-analysis/*.json` | Đánh giá theo schema spec 04 §4.1, không có điểm | Tay (giả lập Claude) |
-| `05-engine/` | `anonymize.py`, `score.py` | Code |
+| `05-engine/` | `anonymize.py`, `score.py`: chạy engine dùng chung trong [`.claude/skills/amberx-screen/scripts`](../.claude/skills/amberx-screen/scripts) trên thư mục này (không che năm tốt nghiệp, không đòi bước duyệt requisition, để giữ nguyên kết quả lần đầu) | Code |
 | `06-output/` | Điểm từng ứng viên và bảng xếp hạng (JSON) | `score.py` |
 | `07-report/` | Báo cáo tiếng Việt | `score.py` + tay |
 
@@ -31,6 +31,8 @@ python -I 05-engine/anonymize.py
 python -I 05-engine/score.py
 ```
 Muốn thử đổi trọng số hay luật, sửa `03-config/requisition.json` rồi chạy lại `score.py`; không cần gọi AI (spec 03 §8).
+
+Muốn chạy một vị trí mới với CV thật (PDF/DOCX), dùng skill [`amberx-screen`](../.claude/skills/amberx-screen/SKILL.md) thay vì sửa thư mục này. Kết quả chạy lại pilot bằng skill nằm ở cuối [file phát hiện](07-report/REQ-2026-001_phat-hien-sau-chay-thu.md).
 
 Muốn thêm ứng viên: thêm `01-input/cv-original/CAND-00X.md`, một mục trong `parsed_profiles.json`, và một file `04-ai-analysis/CAND-00X.json`.
 

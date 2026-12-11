@@ -1,22 +1,27 @@
 {
   "CAND-001": {
     "full_name": "Nguyễn Minh Khoa",
-    "original_file": "01-input/cv-original/CAND-001.md"
+    "original_file": "01-input/cv-original/CAND-001.md",
+    "name_source": "label"
   },
   "CAND-002": {
     "full_name": "Trần Thị Lan",
-    "original_file": "01-input/cv-original/CAND-002.md"
+    "original_file": "01-input/cv-original/CAND-002.md",
+    "name_source": "label"
   },
   "CAND-003": {
     "full_name": "Lê Hoàng Phúc",
-    "original_file": "01-input/cv-original/CAND-003.md"
+    "original_file": "01-input/cv-original/CAND-003.md",
+    "name_source": "label"
   },
   "CAND-004": {
     "full_name": "Phạm Quốc Vinh",
-    "original_file": "01-input/cv-original/CAND-004.md"
+    "original_file": "01-input/cv-original/CAND-004.md",
+    "name_source": "label"
   },
   "CAND-005": {
     "full_name": "Đỗ Thanh Hằng",
-    "original_file": "01-input/cv-original/CAND-005.md"
+    "original_file": "01-input/cv-original/CAND-005.md",
+    "name_source": "label"
   }
 }

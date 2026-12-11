@@ -36,3 +36,34 @@ Báo cáo chấm điểm: [REQ-2026-001_bao-cao-cham-diem.md](REQ-2026-001_bao-c
 - Output Claude do người làm pilot tự viết theo schema, **chưa gọi Claude thật**. Bước tiếp theo là chạy cùng 5 CV này qua Claude API (hoặc Claude trong folder), rồi so với output giả lập.
 - Dữ liệu parser (số năm, địa điểm) cũng được nhập tay.
 - Chưa chạy kiểm thử cặp ứng viên giống hệt chuyên môn nhưng khác danh tính (T-6). Engine không đọc dữ liệu danh tính nên về nguyên tắc sẽ đạt, nhưng chưa đo.
+
+## Lần chạy lại bằng skill `amberx-screen` (2026-12-10)
+
+Cùng 5 CV giả lập, cùng `requisition.json`, nhưng chạy qua [skill](../../.claude/skills/amberx-screen/SKILL.md) thay vì làm tay. Trước khi chạy, CV được đổi sang nhiều định dạng: DOCX có tên ở header, PDF không có nhãn tên, PDF chỉ có tên trong `candidates.csv`, TXT và MD. Claude rút profile và viết đánh giá chỉ từ bản đã ẩn danh. Thư mục chạy nằm trong `runs/`, không commit.
+
+**Lần chạy bắt được 4 lỗi trong engine. Cả 4 đã sửa trước khi chốt kết quả:**
+
+| # | Lỗi | Hậu quả nếu không sửa |
+|---|---|---|
+| 11 | Text từ PDF lưu chữ có dấu ở dạng Unicode khác (NFD) với trích dẫn (NFC) | Trích dẫn đúng nguyên văn vẫn bị V4 loại, tiêu chí bị hạ xuống `unknown` và điểm bị sai |
+| 12 | Trong PDF, tiêu đề mục không viết hoa nên mục Học vấn không được đóng | Năm của chứng chỉ, và có thể cả mốc thời gian làm việc, bị che nhầm thành `[YEAR]` |
+| 13 | Dòng "CURRICULUM VITAE" bị đoán là tên người | Tên thật (dạng không dấu, ở dòng chữ ký) **lọt vào bản gửi AI**, và Privacy Gate vẫn cho qua |
+| 14 | Ký tự soft hyphen (U+00AD) thay cho dấu gạch | Trích dẫn khó khớp |
+
+Sau khi sửa, một CV không xác định được tên sẽ bị chặn (`full_name_unverified`), còn dòng chữ ký thì bị xoá. Phép quét độc lập trên các thư mục 02, 04, 06, 07 không tìm thấy tên (có dấu, không dấu, đảo thứ tự), email hay metadata nào bị lọt. Các ca bị chặn đúng: requisition chưa duyệt, tổng trọng số khác 100, tiêu chí theo tuổi, output AI chứa tên thật, trích dẫn bịa, có trường điểm.
+
+**So với output viết tay:**
+
+| Ứng viên (mã pilot) | Viết tay | Qua skill | Vì sao khác |
+|---|---:|---:|---|
+| CAND-001 | 100 | 100 | — |
+| CAND-002 | 79,0 | 79,0 | — |
+| CAND-005 | 67,39 | 67,39 | — |
+| **CAND-004** (CV mỏng) | 65,0 | **68,0** | Kỹ năng được chấm "đạt một phần" theo từ khoá thật, thay cho trích dẫn bịa bị loại. Luật S/4HANA thành `unknown` (theo gợi ý ở phát hiện #8) nên chỉ là cảnh báo, không bị chặn trần |
+| CAND-003 | 58,55 | 59 | Bị chặn trần loại cứng, như cũ |
+
+| # | Phát hiện mới | Gợi ý |
+|---|---|---|
+| 15 | **CV gần như trống giờ xếp trên một chuyên gia thật** (68,0 so với 67,39). Áp dụng gợi ý #8 mà chưa sửa #2/#3 làm vấn đề nặng hơn: khi bằng chứng là `unknown`, luật hard_reject chỉ còn là cảnh báo | Quyết định #2, #3 và #8 **cùng lúc**, ví dụ: `unknown` ở luật `hard_reject` thì chặn trần ở mức "cần xem xét" |
+
+**Giới hạn:** người đóng vai Claude trong lần này đã đọc CV gốc và output viết tay trước đó, trong cùng phiên làm việc. Vì vậy đây không phải phép thử mù. Cần chạy lại trong một phiên Claude mới, chỉ đưa skill và thư mục chạy, rồi mới so được chất lượng đánh giá.

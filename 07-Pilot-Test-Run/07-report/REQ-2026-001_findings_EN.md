@@ -36,3 +36,34 @@ Scoring report (Vietnamese): [REQ-2026-001_bao-cao-cham-diem.md](REQ-2026-001_ba
 - Claude's output was written by hand by the pilot author following the schema; **real Claude was not called**. The next step is to run the same 5 CVs through the Claude API (or Claude in a folder) and compare with the simulated output.
 - Parser data (years, location) was also entered by hand.
 - The paired-candidate test (identical expertise, different identity, T-6) was not run. The engine does not read identity data, so in principle it would pass, but it was not measured.
+
+## Re-run through the `amberx-screen` skill (2026-12-10)
+
+Same 5 simulated CVs, same `requisition.json`, but run through the [skill](../../.claude/skills/amberx-screen/SKILL.md) instead of by hand. Before the run, the CVs were turned into several formats: DOCX with the name in the header, PDF with no name label, PDF whose name exists only in `candidates.csv`, TXT and MD. Claude extracted the profiles and wrote the assessments from the anonymised copies only. The run folder lives in `runs/` and is not committed.
+
+**The run caught 4 engine bugs. All 4 were fixed before the results were taken:**
+
+| # | Bug | Consequence if left |
+|---|---|---|
+| 11 | PDF text stores diacritics in a different Unicode form (NFD) than the quotes (NFC) | Verbatim quotes are still dropped by V4, the criterion falls to `unknown` and the score is wrong |
+| 12 | In PDFs, section headings are not upper case, so the Education section never closes | Certification years, and possibly work dates, are wrongly masked as `[YEAR]` |
+| 13 | The line "CURRICULUM VITAE" was guessed to be the person's name | The real name (unaccented, in a signature line) **leaked into the AI copy**, and the Privacy Gate let it through |
+| 14 | Soft hyphen (U+00AD) instead of a dash | Quotes hard to match |
+
+After the fixes, a CV whose name cannot be established is blocked (`full_name_unverified`), and signature lines are removed. An independent scan of folders 02, 04, 06, 07 found no leaked name (accented, unaccented, reversed), email or metadata. Correctly blocked cases: unapproved requisition, weights not summing to 100, an age criterion, real name in AI output, fabricated quotes, a score field.
+
+**Against the hand-written output:**
+
+| Candidate (pilot id) | Hand-written | Through the skill | Why it differs |
+|---|---:|---:|---|
+| CAND-001 | 100 | 100 | — |
+| CAND-002 | 79.0 | 79.0 | — |
+| CAND-005 | 67.39 | 67.39 | — |
+| **CAND-004** (thin CV) | 65.0 | **68.0** | Skills are scored "partially matched" from the real keywords, instead of a fabricated quote that got dropped. The S/4HANA rule becomes `unknown` (as finding #8 suggests), so it is only a warning, with no ceiling |
+| CAND-003 | 58.55 | 59 | Capped by the hard reject, as before |
+
+| # | New finding | Suggestion |
+|---|---|---|
+| 15 | **An almost empty CV now ranks above a real specialist** (68.0 vs 67.39). Applying suggestion #8 without fixing #2/#3 makes the problem worse: when the evidence is `unknown`, a hard_reject rule is only a warning | Decide #2, #3 and #8 **together**, e.g. `unknown` on a `hard_reject` rule caps the score at "needs review" |
+
+**Limit:** whoever played Claude in this run had read the original CVs and the hand-written output earlier in the same working session. So this is not a blind test. To compare assessment quality, re-run in a fresh Claude session given only the skill and the run folder.

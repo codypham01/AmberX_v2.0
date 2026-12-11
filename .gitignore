@@ -9,6 +9,8 @@ credentials*.json
 # Real candidate data — never commit (synthetic pilot data lives in 07-Pilot-Test-Run)
 real-data/
 real-cvs/
+# Skill run folders (amberx-screen): hold CVs, the identity vault and outputs
+runs/
 
 # Office / OS temp files
 ~$*
