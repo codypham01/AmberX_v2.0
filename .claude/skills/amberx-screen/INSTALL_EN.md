@@ -63,6 +63,24 @@ Connectors belong to the Claude account, not to the repo. Each person connects t
 
 Open the repo folder in Claude Code and say "screen these CVs for …" or "chấm điểm CV". The whole flow is in [SKILL.md](SKILL.md).
 
+### Call AmberX from any folder (optional)
+
+Link the skill into the user-level skills folder. It is a link, not a copy: edits in the repo take effect at once, and data stays in the repo's `runs/`. Run from the repo root:
+
+Windows (PowerShell, no admin rights needed):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null; New-Item -ItemType Junction -Path "$HOME\.claude\skills\amberx-screen" -Target "$PWD\.claude\skills\amberx-screen"
+```
+
+macOS / Linux:
+
+```
+mkdir -p ~/.claude/skills && ln -s "$PWD/.claude/skills/amberx-screen" ~/.claude/skills/amberx-screen
+```
+
+Open a new Claude Code session and type `/amberx-screen`. If you move or rename the repo folder, create the link again.
+
 ## 8. Data
 
 - `runs/` holds CVs and real names; it is git-ignored. Do not copy it between machines.

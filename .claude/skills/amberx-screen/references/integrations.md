@@ -8,7 +8,7 @@ The skill must work the same on any machine and any Claude account, so it never 
 | `file` | Never call a connector. Write the file and tell the user where it is; they send or upload it themselves. |
 | `off` | Skip the step. |
 
-Read the setting with `python -I .claude/skills/amberx-screen/scripts/amberx.py doctor` or open `amberx.local.json` (it holds no candidate data). If it does not exist, the defaults are `job_posting: auto`, the rest `file`.
+Read the setting with `doctor` (prints any invalid setting), or open `amberx.local.json` in the AmberX repo root (it holds no candidate data). If it does not exist, the defaults are `job_posting: auto`, the rest `file`.
 
 ## Functions in v2.0
 

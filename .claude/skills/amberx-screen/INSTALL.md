@@ -63,6 +63,24 @@ Connector gắn với tài khoản Claude, không đi theo repo. Mỗi người 
 
 Mở thư mục repo trong Claude Code rồi nói "chấm điểm CV cho vị trí …" hoặc "screen these CVs". Toàn bộ luồng nằm trong [SKILL.md](SKILL.md).
 
+### Gọi AmberX từ mọi thư mục (không bắt buộc)
+
+Nối skill vào thư mục skill cấp người dùng. Đây là liên kết, không phải bản sao: sửa trong repo là có hiệu lực ngay, và dữ liệu vẫn nằm trong `runs/` của repo. Chạy từ thư mục gốc của repo:
+
+Windows (PowerShell, không cần quyền admin):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null; New-Item -ItemType Junction -Path "$HOME\.claude\skills\amberx-screen" -Target "$PWD\.claude\skills\amberx-screen"
+```
+
+macOS / Linux:
+
+```
+mkdir -p ~/.claude/skills && ln -s "$PWD/.claude/skills/amberx-screen" ~/.claude/skills/amberx-screen
+```
+
+Mở phiên Claude Code mới rồi gõ `/amberx-screen`. Nếu di chuyển hoặc đổi tên thư mục repo thì phải tạo lại liên kết.
+
 ## 8. Dữ liệu
 
 - `runs/` chứa CV và tên thật; đã gitignore. Không copy thư mục này qua lại giữa các máy.

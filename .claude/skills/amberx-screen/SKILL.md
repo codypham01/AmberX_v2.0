@@ -21,7 +21,7 @@ Talk to the user in their language (usually Vietnamese). Works on any machine an
 
 ## Commands
 
-All from the repo root. `RUN=REQ-…` is the requisition id. `A` below stands for `python -I .claude/skills/amberx-screen/scripts/amberx.py`.
+These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stands for `python -I "${CLAUDE_SKILL_DIR}/scripts/amberx.py"` (the base directory of this skill, quoted because it may contain spaces). The skill may be linked into `~/.claude/skills`, so the current folder is often not the AmberX repo: `init` prints the full path of the run folder and `doctor` prints the runs folder. Every `runs/$RUN/`, `01-input/…`, `07-report/…` path below is inside that run folder. Never create a `runs/` folder in the user's current project.
 
 | Command | Does |
 |---|---|
@@ -39,7 +39,7 @@ All from the repo root. `RUN=REQ-…` is the requisition id. `A` below stands fo
 ## Workflow
 
 ### 0. First run on this machine
-If `amberx.local.json` does not exist at the repo root, run `setup` and show the user the doctor output. **MISSING** lines block the run; **OPTIONAL** lines only disable one feature (OCR, Excel, PDF), and the output says which. Do not install anything without the user's yes.
+Run `doctor`. If it says `amberx.local.json` is not created, run `setup` and show the user the doctor output. **MISSING** lines block the run; **OPTIONAL** lines only disable one feature (OCR, Excel, PDF), and the output says which. Do not install anything without the user's yes.
 
 ### 1. Set up the requisition
 Run `init`. Tell the user to put files in two places:
