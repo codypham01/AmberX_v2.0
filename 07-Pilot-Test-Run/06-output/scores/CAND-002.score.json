@@ -3,9 +3,19 @@
   "requisition_id": "REQ-2026-001",
   "criteria_version": 1,
   "engine_version": "pilot-0.1",
-  "base_score": 79.0,
-  "overall_score": 79.0,
+  "formula": "amberx-default@1",
+  "base_score": 75.24,
+  "overall_score": 75.24,
+  "score_range": [
+    70.24,
+    80.24
+  ],
   "band": "good",
+  "score_band": "good",
+  "needs_review": false,
+  "review_reasons": [],
+  "known_criteria": "6/7",
+  "known_weight_pct": 90,
   "mandatory_status": "warning",
   "mandatory_findings": [
     {
@@ -50,8 +60,8 @@
       "weight_pct": 30,
       "match_state": "matched",
       "provenance": "cv_explicit",
-      "raw_score": 100.0,
-      "weighted_contribution": 30.0,
+      "raw_score": 87.47,
+      "weighted_contribution": 26.24,
       "assessment": "6 năm SAP, 4 năm SAP PM; đạt cả hai ngưỡng.",
       "evidence": [
         {
@@ -61,7 +71,9 @@
           "confidence": "high"
         }
       ],
-      "notes": []
+      "notes": [
+        "đạt = 80 + 20×mức vượt ngưỡng (0.37)"
+      ]
     },
     {
       "criterion_id": "crit_technical",
@@ -81,7 +93,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (2/4 kỹ năng yêu cầu)"
+        "đạt một phần = 40 + 40×tỉ lệ (2/4 kỹ năng yêu cầu)"
       ]
     },
     {
@@ -114,7 +126,7 @@
       "assessment": "CV không có mục chứng chỉ.",
       "evidence": [],
       "notes": [
-        "unknown → neutral_partial = 50"
+        "chưa rõ → trung tính 50"
       ]
     },
     {
@@ -135,7 +147,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (mức partial mặc định)"
+        "đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định)"
       ]
     },
     {
@@ -156,7 +168,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (mức partial mặc định)"
+        "đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định)"
       ]
     },
     {

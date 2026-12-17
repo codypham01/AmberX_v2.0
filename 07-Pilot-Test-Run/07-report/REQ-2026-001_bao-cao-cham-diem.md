@@ -3,6 +3,7 @@
 > ⚠️ **DỮ LIỆU GIẢ LẬP.** JD, CV và output của Claude trong báo cáo này đều do người làm pilot tự tạo, không phải người thật và không gọi Claude API thật. Mục đích là kiểm thử quy trình và công thức chấm điểm.
 
 - **Mã yêu cầu:** REQ-2026-001 · **Mẫu chấm điểm:** SAP Consultant - Standard (v1) · **criteria_version:** 1 · **engine:** pilot-0.1
+- **Công thức chấm điểm:** Công thức mặc định AmberX (2026-12-17) (`amberx-default@1`)
 - **Số CV:** 5 · **Ngưỡng band:** Xuất sắc ≥90, Mạnh ≥80, Tốt ≥70, Trung bình ≥60
 - Điểm do engine tính, Claude chỉ đánh giá bằng chứng. Khuyến nghị chỉ mang tính tham khảo; quyết định cuối cùng thuộc về recruiter.
 
@@ -12,9 +13,10 @@
 |---|---:|
 | Xuất sắc | 1 |
 | Mạnh | 0 |
-| Tốt | 1 |
-| Trung bình | 2 |
+| Tốt | 2 |
+| Trung bình | 0 |
 | Thấp | 1 |
+| Cần xem xét | 1 |
 | **Tổng** | **5** |
 
 **Điểm mạnh chung** (tính từ trạng thái tiêu chí, ≥60% ứng viên đạt): Kinh nghiệm liên quan (3/5 đạt); Kinh nghiệm ngành (3/5 đạt); Học vấn (3/5 đạt); Ngoại ngữ (3/5 đạt)
@@ -23,46 +25,48 @@
 
 ## 2. Bảng xếp hạng
 
-| Hạng | Ứng viên | Điểm | Band | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |
-|---:|---|---:|---|---|---:|---|---|
-| 1 | CAND-001 | **100** | Xuất sắc | Cao (99) | 100% | Đạt | Nên mời phỏng vấn |
-| 2 | CAND-002 | **79** | Tốt | Cao (89) | 83.3% | ⚠ Cảnh báo | Cần xem xét thêm |
-| 3 | CAND-005 | **67.39** | Trung bình | Cao (99) | 100% | ✕ Không đạt (trừ điểm) | Cần xem xét thêm |
-| 4 | CAND-004 | **65** | Trung bình | Trung bình (63) | 100% | ⚠ Cảnh báo | Cần xem xét thêm |
-| 5 | CAND-003 | **58.55** | Thấp | Cao (94) | 100% | ⛔ Không đạt (loại cứng) | Đề xuất loại |
+| Hạng | Ứng viên | Điểm (khoảng) | Band | Tiêu chí có dữ liệu | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |
+|---:|---|---:|---|---:|---|---:|---|---|
+| 1 | CAND-001 | **99.28** | Xuất sắc | 7/7 | Cao (99) | 100% | Đạt | Nên mời phỏng vấn |
+| 2 | CAND-005 | **79.28** | Tốt | 7/7 | Cao (99) | 100% | ⚠ Cảnh báo | Cần xem xét thêm |
+| 3 | CAND-002 | **75.24 (70.24–80.24)** | Tốt | 6/7 | Cao (89) | 83.3% | ⚠ Cảnh báo | Cần xem xét thêm |
+| 4 | CAND-004 | **63.8 (28.8–98.8)** | Cần xem xét | 1/7 | Thấp (63) | 100% | ⚠ Cảnh báo | Cần xem xét thêm |
+| 5 | CAND-003 | **59** | Thấp | 6/7 | Cao (94) | 100% | ⛔ Không đạt (loại cứng) | Đề xuất loại |
 
-Ứng viên bị loại cứng luôn xếp dưới các ứng viên còn lại, nhưng vẫn hiển thị kèm lý do (SPEC-SCORE-002). Ứng viên bằng điểm được xếp theo độ phủ bằng chứng, rồi đến độ tin cậy.
+Ứng viên bị loại cứng luôn xếp dưới các ứng viên còn lại, nhưng vẫn hiển thị kèm lý do (SPEC-SCORE-002). Ứng viên "Cần xem xét" (CV ít thông tin hoặc yêu cầu bắt buộc chưa xác minh) xếp sau người đã đủ thông tin; điểm của họ không bị trừ. Ứng viên bằng điểm được xếp theo độ phủ bằng chứng, rồi đến độ tin cậy.
+
+Khoảng điểm: thấp nhất nếu mọi tiêu chí chưa rõ đều 0, cao nhất nếu đều đạt 100. Khoảng càng rộng thì điểm càng chưa chắc.
 
 ### So sánh theo tiêu chí (điểm đóng góp / trọng số)
 
-| Tiêu chí | Trọng số | CAND-001 | CAND-002 | CAND-005 | CAND-004 | CAND-003 |
+| Tiêu chí | Trọng số | CAND-001 | CAND-005 | CAND-002 | CAND-004 | CAND-003 |
 |---|---:|---:|---:|---:|---:|---:|
-| Kinh nghiệm liên quan | 30% | 30 | 30 | 23.28 | 30 | 23.88 |
-| Kỹ năng kỹ thuật | 30% | 30 | 18 | 21 | 15 ❔ | 18 |
+| Kinh nghiệm liên quan | 30% | 29.28 | 23.28 | 26.24 | 28.8 | 23.88 |
+| Kỹ năng kỹ thuật | 30% | 30 | 21 | 18 | 15 ❔ | 18 |
 | Kinh nghiệm ngành | 15% | 15 | 15 | 15 | 7.5 ❔ | 9 |
-| Chứng chỉ | 10% | 10 | 5 ❔ | 10 | 5 ❔ | 5 ❔ |
-| Học vấn | 5% | 5 | 3 | 5 | 2.5 ❔ | 5 |
-| Ngoại ngữ | 5% | 5 | 3 🤖 | 5 | 2.5 ❔ | 5 |
-| Địa điểm | 5% | 5 | 5 | 0 | 2.5 ❔ | 3 |
+| Chứng chỉ | 10% | 10 | 10 | 5 ❔ | 5 ❔ | 5 ❔ |
+| Học vấn | 5% | 5 | 5 | 3 | 2.5 ❔ | 5 |
+| Ngoại ngữ | 5% | 5 | 5 | 3 🤖 | 2.5 ❔ | 5 |
+| Địa điểm | 5% | 5 | 0 | 5 | 2.5 ❔ | 3 |
 
 ❔ = chưa có thông tin, tính giá trị trung tính 50 và không tính vào độ phủ · 🤖 = chỉ có suy luận của AI
 
 ## 3. Chi tiết từng ứng viên
 
-### 1. CAND-001 · 100/100 · Xuất sắc
+### 1. CAND-001 · 99.28/100 · Xuất sắc
 
-**Độ tin cậy:** Cao (99) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** Đạt
+**Tiêu chí có dữ liệu:** 7/7 (100% trọng số) · **Độ tin cậy:** Cao (99) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** Đạt
 
 | Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
 |---|---:|---|---|---:|---:|---|
-| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 100 | 30 |  |
+| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 97.6 | 29.28 | đạt = 80 + 20×mức vượt ngưỡng (0.88) |
 | Kỹ năng kỹ thuật | 30% | ✅ Đạt | 📄 Có trong CV | 100 | 30 |  |
 | Kinh nghiệm ngành | 15% | ✅ Đạt | 📄 Có trong CV | 100 | 15 |  |
 | Chứng chỉ | 10% | ✅ Đạt | 📄 Có trong CV | 100 | 10 |  |
 | Học vấn | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
 | Ngoại ngữ | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
 | Địa điểm | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
-| **Tổng** | 100% | | | | **100** | |
+| **Tổng** | 100% | | | | **99.28** | |
 
 **Yêu cầu bắt buộc**
 
@@ -99,20 +103,71 @@
 
 **Khuyến nghị (tham khảo, không phải quyết định):** Nên mời phỏng vấn. Đạt toàn bộ yêu cầu bắt buộc, mọi tiêu chí đều có bằng chứng trực tiếp trong CV. *(Mức tự tin của model: Cao)*
 
-### 2. CAND-002 · 79/100 · Tốt
+### 2. CAND-005 · 79.28/100 · Tốt
 
-**Độ tin cậy:** Cao (89) · **Độ phủ bằng chứng:** 83.3% · **Yêu cầu bắt buộc:** ⚠ Cảnh báo
+**Tiêu chí có dữ liệu:** 7/7 (100% trọng số) · **Độ tin cậy:** Cao (99) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ⚠ Cảnh báo
 
 | Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
 |---|---:|---|---|---:|---:|---|
-| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 100 | 30 |  |
-| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 18 | partial = 40 + 40×ratio (2/4 kỹ năng yêu cầu) |
+| Kinh nghiệm liên quan | 30% | ◐ Đạt một phần | 📄 Có trong CV | 77.6 | 23.28 | đạt một phần = 40 + 40×tỉ lệ (tỉ lệ đạt ngưỡng năm = 0.94) |
+| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 70 | 21 | đạt một phần = 40 + 40×tỉ lệ (3/4 kỹ năng yêu cầu) |
 | Kinh nghiệm ngành | 15% | ✅ Đạt | 📄 Có trong CV | 100 | 15 |  |
-| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | unknown → neutral_partial = 50 |
-| Học vấn | 5% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 3 | partial = 40 + 40×ratio (mức partial mặc định) |
-| Ngoại ngữ | 5% | ◐ Đạt một phần | 🤖 AI suy luận | 60 | 3 | partial = 40 + 40×ratio (mức partial mặc định) |
+| Chứng chỉ | 10% | ✅ Đạt | 📄 Có trong CV | 100 | 10 |  |
+| Học vấn | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
+| Ngoại ngữ | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
+| Địa điểm | 5% | ❌ Không đạt | 📄 Có trong CV | 0 | 0 |  |
+| **Tổng** | 100% | | | | **79.28** | |
+
+**Yêu cầu bắt buộc**
+
+- Tối thiểu 5 năm kinh nghiệm SAP: **Không đạt** (⚠ Cảnh báo) · sap_years = 4.4 (yêu cầu >= 5) → công thức đang dùng không trừ điểm; chỉ cảnh báo
+- Có kinh nghiệm SAP S/4HANA: **Đạt** (Đạt) · Dự án S/4HANA EAM full-cycle.
+- Tiếng Anh B2 trở lên: **Đạt** (Đạt) · C1.
+
+**Bằng chứng**
+
+- *Kinh nghiệm liên quan* · 📄 Có trong CV · Professional Summary: "SAP EAM consultant with 4.5 years of SAP experience, 3 years focused on SAP S/4HANA EAM for power utilities."
+- *Kỹ năng kỹ thuật* · 📄 Có trong CV · Work Experience, vị trí 1: "Implemented SAP S/4HANA EAM for a wind and solar power portfolio"
+- *Kỹ năng kỹ thuật* · 📄 Có trong CV · Work Experience, vị trí 1: "Full-cycle project from blueprint to go-live, 2023-2024."
+- *Kinh nghiệm ngành* · 📄 Có trong CV · Work Experience, vị trí 1: "Implemented SAP S/4HANA EAM for a wind and solar power portfolio"
+- *Chứng chỉ* · 📄 Có trong CV · Certifications: "SAP Certified Application Associate - SAP S/4HANA Asset Management (2024)"
+- *Học vấn* · 📄 Có trong CV · Education: "Bachelor of Electrical Engineering"
+- *Ngoại ngữ* · 📄 Có trong CV · Languages: "English: C1 (Cambridge CAE)"
+- *Địa điểm* · 📄 Có trong CV · Ghi chú: "Hiện ở Đà Nẵng, chưa có kế hoạch chuyển vào TP.HCM; có thể làm remote."
+
+**Vì sao phù hợp**
+
+- Có full-cycle S/4HANA EAM trong ngành năng lượng, rất sát bối cảnh JD. (📄 Có trong CV)
+- Có chứng chỉ S/4HANA Asset Management và tiếng Anh C1. (📄 Có trong CV)
+
+**Khoảng trống**
+
+- Không đạt: Địa điểm: Ở Đà Nẵng, ghi rõ chưa có kế hoạch chuyển vào TP.HCM; JD yêu cầu hybrid 3 ngày/tuần tại văn phòng.
+- Điểm yếu có bằng chứng: Kinh nghiệm SAP 4,5 năm, dưới ngưỡng 5 năm. (📄 Có trong CV)
+- Điểm yếu có bằng chứng: Ở Đà Nẵng và chưa có kế hoạch chuyển vào TP.HCM. (📄 Có trong CV)
+- Chưa có thông tin (cần xác nhận, không phải điểm trừ): Data migration: Không nêu trong CV
+
+**Vì sao CHƯA nên chọn ngay (Why NOT)**
+
+- [Lo ngại có bằng chứng] Ứng viên ghi chưa có kế hoạch chuyển vào TP.HCM, trong khi JD yêu cầu lên văn phòng 3 ngày/tuần.
+- [Cần xác minh] Cần hỏi bên tuyển dụng xem vị trí có chấp nhận remote toàn phần không trước khi loại ứng viên.
+
+**Khuyến nghị (tham khảo, không phải quyết định):** Cần xem xét thêm. Chuyên môn rất sát JD nhưng thiếu 0,5 năm so với ngưỡng SAP và vướng địa điểm; đáng xem lại nếu có thể linh hoạt về remote. *(Mức tự tin của model: Cao)*
+
+### 3. CAND-002 · 75.24 (70.24–80.24)/100 · Tốt
+
+**Tiêu chí có dữ liệu:** 6/7 (90% trọng số) · **Độ tin cậy:** Cao (89) · **Độ phủ bằng chứng:** 83.3% · **Yêu cầu bắt buộc:** ⚠ Cảnh báo
+
+| Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
+|---|---:|---|---|---:|---:|---|
+| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 87.47 | 26.24 | đạt = 80 + 20×mức vượt ngưỡng (0.37) |
+| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 18 | đạt một phần = 40 + 40×tỉ lệ (2/4 kỹ năng yêu cầu) |
+| Kinh nghiệm ngành | 15% | ✅ Đạt | 📄 Có trong CV | 100 | 15 |  |
+| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | chưa rõ → trung tính 50 |
+| Học vấn | 5% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 3 | đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định) |
+| Ngoại ngữ | 5% | ◐ Đạt một phần | 🤖 AI suy luận | 60 | 3 | đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định) |
 | Địa điểm | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
-| **Tổng** | 100% | | | | **79** | |
+| **Tổng** | 100% | | | | **75.24** | |
 
 **Yêu cầu bắt buộc**
 
@@ -148,75 +203,24 @@
 
 **Khuyến nghị (tham khảo, không phải quyết định):** Cần xem xét thêm. Đạt các yêu cầu bắt buộc về năm kinh nghiệm và S/4HANA, nhưng thiếu kinh nghiệm full-cycle và chưa xác nhận được cấp độ tiếng Anh. *(Mức tự tin của model: Trung bình)*
 
-### 3. CAND-005 · 67.39/100 · Trung bình
+### 4. CAND-004 · 63.8 (28.8–98.8)/100 · Cần xem xét
 
-**Độ tin cậy:** Cao (99) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ✕ Không đạt (trừ điểm)
+**Cần xem xét** (điểm không bị trừ; band theo điểm là Trung bình): CV ít thông tin: 1/7 tiêu chí, 30% trọng số có dữ liệu.
 
-Điểm trước khi áp dụng luật bắt buộc: 79.28 → điểm cuối: 67.39.
-
-| Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
-|---|---:|---|---|---:|---:|---|
-| Kinh nghiệm liên quan | 30% | ◐ Đạt một phần | 📄 Có trong CV | 77.6 | 23.28 | partial = 40 + 40×ratio (tỉ lệ đạt ngưỡng năm = 0.94) |
-| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 70 | 21 | partial = 40 + 40×ratio (3/4 kỹ năng yêu cầu) |
-| Kinh nghiệm ngành | 15% | ✅ Đạt | 📄 Có trong CV | 100 | 15 |  |
-| Chứng chỉ | 10% | ✅ Đạt | 📄 Có trong CV | 100 | 10 |  |
-| Học vấn | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
-| Ngoại ngữ | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
-| Địa điểm | 5% | ❌ Không đạt | 📄 Có trong CV | 0 | 0 |  |
-| **Tổng** | 100% | | | | **79.28** | |
-
-**Yêu cầu bắt buộc**
-
-- Tối thiểu 5 năm kinh nghiệm SAP: **Không đạt** (✕ Không đạt (trừ điểm)) · sap_years = 4.4 (yêu cầu >= 5) → điểm × (1 − 15%)
-- Có kinh nghiệm SAP S/4HANA: **Đạt** (Đạt) · Dự án S/4HANA EAM full-cycle.
-- Tiếng Anh B2 trở lên: **Đạt** (Đạt) · C1.
-
-**Bằng chứng**
-
-- *Kinh nghiệm liên quan* · 📄 Có trong CV · Professional Summary: "SAP EAM consultant with 4.5 years of SAP experience, 3 years focused on SAP S/4HANA EAM for power utilities."
-- *Kỹ năng kỹ thuật* · 📄 Có trong CV · Work Experience, vị trí 1: "Implemented SAP S/4HANA EAM for a wind and solar power portfolio"
-- *Kỹ năng kỹ thuật* · 📄 Có trong CV · Work Experience, vị trí 1: "Full-cycle project from blueprint to go-live, 2023-2024."
-- *Kinh nghiệm ngành* · 📄 Có trong CV · Work Experience, vị trí 1: "Implemented SAP S/4HANA EAM for a wind and solar power portfolio"
-- *Chứng chỉ* · 📄 Có trong CV · Certifications: "SAP Certified Application Associate - SAP S/4HANA Asset Management (2024)"
-- *Học vấn* · 📄 Có trong CV · Education: "Bachelor of Electrical Engineering"
-- *Ngoại ngữ* · 📄 Có trong CV · Languages: "English: C1 (Cambridge CAE)"
-- *Địa điểm* · 📄 Có trong CV · Ghi chú: "Hiện ở Đà Nẵng, chưa có kế hoạch chuyển vào TP.HCM; có thể làm remote."
-
-**Vì sao phù hợp**
-
-- Có full-cycle S/4HANA EAM trong ngành năng lượng, rất sát bối cảnh JD. (📄 Có trong CV)
-- Có chứng chỉ S/4HANA Asset Management và tiếng Anh C1. (📄 Có trong CV)
-
-**Khoảng trống**
-
-- Không đạt: Địa điểm: Ở Đà Nẵng, ghi rõ chưa có kế hoạch chuyển vào TP.HCM; JD yêu cầu hybrid 3 ngày/tuần tại văn phòng.
-- Điểm yếu có bằng chứng: Kinh nghiệm SAP 4,5 năm, dưới ngưỡng 5 năm. (📄 Có trong CV)
-- Điểm yếu có bằng chứng: Ở Đà Nẵng và chưa có kế hoạch chuyển vào TP.HCM. (📄 Có trong CV)
-- Chưa có thông tin (cần xác nhận, không phải điểm trừ): Data migration: Không nêu trong CV
-
-**Vì sao CHƯA nên chọn ngay (Why NOT)**
-
-- [Lo ngại có bằng chứng] Ứng viên ghi chưa có kế hoạch chuyển vào TP.HCM, trong khi JD yêu cầu lên văn phòng 3 ngày/tuần.
-- [Cần xác minh] Cần hỏi bên tuyển dụng xem vị trí có chấp nhận remote toàn phần không trước khi loại ứng viên.
-
-**Khuyến nghị (tham khảo, không phải quyết định):** Cần xem xét thêm. Chuyên môn rất sát JD nhưng thiếu 0,5 năm so với ngưỡng SAP và vướng địa điểm; đáng xem lại nếu có thể linh hoạt về remote. *(Mức tự tin của model: Cao)*
-
-### 4. CAND-004 · 65/100 · Trung bình
-
-**Độ tin cậy:** Trung bình (63) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ⚠ Cảnh báo
+**Tiêu chí có dữ liệu:** 1/7 (30% trọng số) · **Độ tin cậy:** Thấp (63) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ⚠ Cảnh báo
 
 Lý do độ tin cậy chưa cao: CV thiếu thông tin (6/7 tiêu chí không có dữ liệu); chất lượng đọc/OCR thấp; thiếu mốc thời gian làm việc, số năm chỉ là tự khai.
 
 | Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
 |---|---:|---|---|---:|---:|---|
-| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 100 | 30 |  |
-| Kỹ năng kỹ thuật | 30% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 15 | unknown → neutral_partial = 50 |
-| Kinh nghiệm ngành | 15% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 7.5 | unknown → neutral_partial = 50 |
-| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | unknown → neutral_partial = 50 |
-| Học vấn | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | unknown → neutral_partial = 50 |
-| Ngoại ngữ | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | unknown → neutral_partial = 50 |
-| Địa điểm | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | unknown → neutral_partial = 50 |
-| **Tổng** | 100% | | | | **65** | |
+| Kinh nghiệm liên quan | 30% | ✅ Đạt | 📄 Có trong CV | 96 | 28.8 | đạt = 80 + 20×mức vượt ngưỡng (0.80) |
+| Kỹ năng kỹ thuật | 30% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 15 | chưa rõ → trung tính 50 |
+| Kinh nghiệm ngành | 15% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 7.5 | chưa rõ → trung tính 50 |
+| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | chưa rõ → trung tính 50 |
+| Học vấn | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | chưa rõ → trung tính 50 |
+| Ngoại ngữ | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | chưa rõ → trung tính 50 |
+| Địa điểm | 5% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 2.5 | chưa rõ → trung tính 50 |
+| **Tổng** | 100% | | | | **63.8** | |
 
 **Yêu cầu bắt buộc**
 
@@ -246,26 +250,26 @@ Lý do độ tin cậy chưa cao: CV thiếu thông tin (6/7 tiêu chí không c
 
 **Khuyến nghị (tham khảo, không phải quyết định):** Cần xem xét thêm. Thông tin quá ít để đánh giá; điểm hiện tại chủ yếu dựa trên lời tự khai và giá trị trung tính cho các mục còn thiếu. *(Mức tự tin của model: Thấp)*
 
-### 5. CAND-003 · 58.55/100 · Thấp
+### 5. CAND-003 · 59/100 · Thấp
 
-**Độ tin cậy:** Cao (94) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ⛔ Không đạt (loại cứng)
+**Tiêu chí có dữ liệu:** 6/7 (90% trọng số) · **Độ tin cậy:** Cao (94) · **Độ phủ bằng chứng:** 100% · **Yêu cầu bắt buộc:** ⛔ Không đạt (loại cứng)
 
-Điểm trước khi áp dụng luật bắt buộc: 68.88 → điểm cuối: 58.55.
+Điểm trước khi áp dụng luật bắt buộc: 68.88 → điểm cuối: 59.
 
 | Tiêu chí | Trọng số | Trạng thái | Nguồn | Điểm thô | Đóng góp | Ghi chú |
 |---|---:|---|---|---:|---:|---|
-| Kinh nghiệm liên quan | 30% | ◐ Đạt một phần | 📄 Có trong CV | 79.6 | 23.88 | partial = 40 + 40×ratio (tỉ lệ đạt ngưỡng năm = 0.99) |
-| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 18 | partial = 40 + 40×ratio (2/4 kỹ năng yêu cầu) |
-| Kinh nghiệm ngành | 15% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 9 | partial = 40 + 40×ratio (mức partial mặc định) |
-| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | unknown → neutral_partial = 50 |
+| Kinh nghiệm liên quan | 30% | ◐ Đạt một phần | 📄 Có trong CV | 79.6 | 23.88 | đạt một phần = 40 + 40×tỉ lệ (tỉ lệ đạt ngưỡng năm = 0.99) |
+| Kỹ năng kỹ thuật | 30% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 18 | đạt một phần = 40 + 40×tỉ lệ (2/4 kỹ năng yêu cầu) |
+| Kinh nghiệm ngành | 15% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 9 | đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định) |
+| Chứng chỉ | 10% | ❔ Chưa rõ | ∅ Không có thông tin | 50 | 5 | chưa rõ → trung tính 50 |
 | Học vấn | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
 | Ngoại ngữ | 5% | ✅ Đạt | 📄 Có trong CV | 100 | 5 |  |
-| Địa điểm | 5% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 3 | partial = 40 + 40×ratio (mức partial mặc định) |
+| Địa điểm | 5% | ◐ Đạt một phần | 📄 Có trong CV | 60 | 3 | đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định) |
 | **Tổng** | 100% | | | | **68.88** | |
 
 **Yêu cầu bắt buộc**
 
-- Tối thiểu 5 năm kinh nghiệm SAP: **Không đạt** (✕ Không đạt (trừ điểm)) · sap_years = 4.9 (yêu cầu >= 5) → điểm × (1 − 15%)
+- Tối thiểu 5 năm kinh nghiệm SAP: **Không đạt** (⚠ Cảnh báo) · sap_years = 4.9 (yêu cầu >= 5) → công thức đang dùng không trừ điểm; chỉ cảnh báo
 - Có kinh nghiệm SAP S/4HANA: **Không đạt** (⛔ Không đạt (loại cứng)) · Toàn bộ kinh nghiệm SAP ghi là ECC; không nhắc đến S/4HANA. → điểm bị chặn trần 59
 - Tiếng Anh B2 trở lên: **Đạt** (Đạt) · TOEIC 850.
 
@@ -303,8 +307,8 @@ Lý do độ tin cậy chưa cao: CV thiếu thông tin (6/7 tiêu chí không c
 | Ứng viên | Privacy Gate | Kiểm tra output AI | Bất biến engine |
 |---|---|---|---|
 | CAND-001 | approved, đã che 8 mục (date_of_birth, email, exact_address, full_name, marital_status, phone, photo, social_url) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: 9/9 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
-| CAND-002 | approved, đã che 6 mục (date_of_birth, email, exact_address, full_name, phone, religion) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: 6/6 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
 | CAND-005 | approved, đã che 7 mục (date_of_birth, email, exact_address, full_name, marital_status, phone, photo) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: 8/8 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
+| CAND-002 | approved, đã che 6 mục (date_of_birth, email, exact_address, full_name, phone, religion) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: 6/6 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
 | CAND-004 | approved, đã che 3 mục (email, full_name, phone) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: trích dẫn không có trong CV ở crit_technical → đã loại: "Led S/4HANA EAM go-live for 2 plants"<br>V4 grounding: crit_technical không còn bằng chứng → hạ xuống unknown<br>V4 grounding: 1/2 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
 | CAND-003 | approved, đã che 6 mục (date_of_birth, email, exact_address, full_name, phone, social_url) | V2 schema: đạt<br>V3 quét lại PII trong output: sạch<br>V4 grounding: 8/8 trích dẫn khớp CV | ✅ T-1 tổng đóng góp = base_score<br>✅ T-2 chênh lệch base→final có lý do<br>✅ T-3 chạy lại ra kết quả giống hệt<br>✅ T-4 mỗi tiêu chí có bằng chứng hoặc unknown<br>✅ T-7 đổi ngưỡng band không đổi điểm |
 

@@ -3,19 +3,26 @@
   "requisition_id": "REQ-2026-001",
   "criteria_version": 1,
   "engine_version": "pilot-0.1",
+  "formula": "amberx-default@1",
   "base_score": 79.28,
-  "overall_score": 67.39,
-  "band": "moderate",
-  "mandatory_status": "failed_penalty",
+  "overall_score": 79.28,
+  "score_range": null,
+  "band": "good",
+  "score_band": "good",
+  "needs_review": false,
+  "review_reasons": [],
+  "known_criteria": "7/7",
+  "known_weight_pct": 100,
+  "mandatory_status": "warning",
   "mandatory_findings": [
     {
       "rule_id": "mr_sap_5y",
       "description": "Tối thiểu 5 năm kinh nghiệm SAP",
       "status": "not_met",
-      "outcome": "failed_penalty",
+      "outcome": "warning",
       "failure_action": "score_penalty",
       "note": "sap_years = 4.4 (yêu cầu >= 5)",
-      "effect": "điểm × (1 − 15%)"
+      "effect": "công thức đang dùng không trừ điểm; chỉ cảnh báo"
     },
     {
       "rule_id": "mr_s4hana",
@@ -63,7 +70,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (tỉ lệ đạt ngưỡng năm = 0.94)"
+        "đạt một phần = 40 + 40×tỉ lệ (tỉ lệ đạt ngưỡng năm = 0.94)"
       ]
     },
     {
@@ -90,7 +97,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (3/4 kỹ năng yêu cầu)"
+        "đạt một phần = 40 + 40×tỉ lệ (3/4 kỹ năng yêu cầu)"
       ]
     },
     {

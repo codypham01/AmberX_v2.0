@@ -6,6 +6,7 @@
   prepare  REQ-ID       files (also folders, ZIPs, scans) -> text -> anonymise -> Privacy Gate
   jdcheck  REQ-ID       advisory JD check: discriminatory wording, missing info, criteria not in the JD
   status   REQ-ID       what is done, what Claude / the recruiter still owes
+  formula  show|accept|use REF|save FILE|list   the user's scoring formula (asked and confirmed on first use)
   score    REQ-ID       validate Claude's output, score, rank, write the markdown report
   export   REQ-ID       CSV, Excel, Word, PDF report and the screening call sheet
   decide   REQ-ID CAND-NNN DECISION --reason "..."   record the recruiter's decision (audit log)
@@ -30,6 +31,7 @@ sys.path.insert(0, str(HERE))
 import anonymize  # noqa: E402
 import decisions  # noqa: E402
 import export  # noqa: E402
+import formula  # noqa: E402
 import hiring  # noqa: E402
 import ingest  # noqa: E402
 import jdcheck  # noqa: E402
@@ -106,6 +108,12 @@ def cmd_doctor(args):
     if localcfg.PATH.exists():
         probs = localcfg.problems(cfg)
         line("OK" if not probs else "FIX", "amberx.local.json", "; ".join(probs))
+    try:
+        f, confirmed = formula.active(cfg)
+        line("OK" if confirmed else "TODO", f"scoring formula {formula.ref_of(f)}",
+             "confirmed by the user" if confirmed else "not confirmed yet: run `formula show` with the user before `score`")
+    except (ValueError, OSError, json.JSONDecodeError) as e:
+        line("FIX", "scoring formula", str(e))
     else:
         line("OPTIONAL", "amberx.local.json", "not created; defaults are used. Run `setup` to create it")
     rd = localcfg.runs_dir(cfg)
@@ -126,7 +134,8 @@ def cmd_doctor(args):
             line("OK", "runs folder is not tracked by git")
         line("OK" if r2.returncode == 0 else "FIX", "amberx.local.json is git-ignored")
     for f in ("SKILL.md", "references/analysis-contract.md", "references/requisition-guide.md",
-              "references/requisition.template.json", "references/integrations.md", "references/hiring-workflow.md"):
+              "references/requisition.template.json", "references/integrations.md", "references/hiring-workflow.md",
+              "scoring/default.json", "scoring/README.md", "scoring/questionnaire.md"):
         if not (HERE.parent / f).exists():
             required_ok = False
             line("MISSING", f"skill file {f}")
@@ -226,9 +235,43 @@ def cmd_status(args):
     print("\n".join(rows) if rows else "No CV prepared yet.")
 
 
+def cmd_formula(args):
+    try:
+        if args.action == "show":
+            f, confirmed = formula.active()
+            st = formula.state()
+            print(formula.describe(f))
+            print("")
+            print(f"Đã xác nhận: {st['confirmed_at']}" if confirmed else
+                  "CHƯA XÁC NHẬN. Đọc cả hai phần cho người dùng; họ đồng ý thì chạy `formula accept`, "
+                  "không đồng ý thì hỏi theo scoring/questionnaire.md.")
+        elif args.action == "accept":
+            f = formula.accept()
+            print(f"Đã ghi: người dùng xác nhận {formula.ref_of(f)} (cả phần khoá cứng và phần đổi được).")
+        elif args.action == "use":
+            if not args.arg:
+                sys.exit("formula use REF, ví dụ: formula use amberx-default")
+            f = formula.use(args.arg)
+            print(f"Đang dùng {formula.ref_of(f)}. Chưa xác nhận: chạy `formula show`, đọc cho người dùng, rồi `formula accept`.")
+        elif args.action == "save":
+            if not args.arg:
+                sys.exit("formula save FILE.json")
+            f = formula.save(Path(args.arg))
+            print(f"Đã lưu {formula.ref_of(f)} vào {formula.LOCAL_DIR} (git-ignored) và đặt làm công thức đang dùng.")
+            print("Chưa xác nhận: chạy `formula show`, đọc cho người dùng, rồi `formula accept`.")
+        else:
+            st = formula.state()
+            for ref in formula.list_all():
+                mark = " (đang dùng" + (", đã xác nhận)" if st["confirmed_ref"] == ref else ", chưa xác nhận)") \
+                    if ref == formula.ref_of(formula.load(st["active"])) else ""
+                print(ref + mark)
+    except (ValueError, OSError, json.JSONDecodeError) as e:
+        sys.exit(f"Lỗi công thức: {e}")
+
+
 def cmd_score(args):
     d = need_run(args)
-    ranking, problems = score.main(d, require_approval=True)
+    ranking, problems = score.main(d, require_approval=True, refresh_formula=args.use_active_formula)
     for p in problems:
         print("!", p)
     if ranking:
@@ -278,11 +321,17 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("setup")
     sub.add_parser("doctor")
+    pf = sub.add_parser("formula")
+    pf.add_argument("action", choices=("show", "accept", "use", "save", "list"))
+    pf.add_argument("arg", nargs="?", help="formula ref for `use` (e.g. amberx-default), JSON file for `save`")
     for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit"):
         p = sub.add_parser(name)
         p.add_argument("req", help="requisition id, e.g. REQ-2026-002")
         if name == "prepare":
             p.add_argument("--keep-grad-year", action="store_true", help="do not mask years in the Education section")
+        if name == "score":
+            p.add_argument("--use-active-formula", action="store_true",
+                           help="re-score this run with the user's current formula instead of the one saved in the run")
         if name == "export":
             p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
         if name == "decide":
@@ -295,11 +344,12 @@ def main():
     args = ap.parse_args()
     if hasattr(args, "req") and not args.req.replace("-", "").isalnum():
         sys.exit("requisition id may contain letters, digits and '-' only")
-    {"setup": cmd_setup, "doctor": cmd_doctor, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
+    {"setup": cmd_setup, "doctor": cmd_doctor, "formula": cmd_formula, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
      "status": cmd_status, "score": cmd_score, "export": cmd_export, "decide": cmd_decide,
      "kit": cmd_kit}[args.cmd](args)
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     main()

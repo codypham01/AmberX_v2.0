@@ -67,3 +67,29 @@ Sau khi sửa, một CV không xác định được tên sẽ bị chặn (`ful
 | 15 | **CV gần như trống giờ xếp trên một chuyên gia thật** (68,0 so với 67,39). Áp dụng gợi ý #8 mà chưa sửa #2/#3 làm vấn đề nặng hơn: khi bằng chứng là `unknown`, luật hard_reject chỉ còn là cảnh báo | Quyết định #2, #3 và #8 **cùng lúc**, ví dụ: `unknown` ở luật `hard_reject` thì chặn trần ở mức "cần xem xét" |
 
 **Giới hạn:** người đóng vai Claude trong lần này đã đọc CV gốc và output viết tay trước đó, trong cùng phiên làm việc. Vì vậy đây không phải phép thử mù. Cần chạy lại trong một phiên Claude mới, chỉ đưa skill và thư mục chạy, rồi mới so được chất lượng đánh giá.
+
+## Quyết định công thức (2026-12-17)
+
+Các phát hiện #1–#8 và #15 được giải quyết bằng **công thức mặc định** `amberx-default@1` ([scoring/](../../.claude/skills/amberx-screen/scoring/README.md)). Mỗi người dùng xác nhận công thức này lần đầu dùng, hoặc trả lời bộ câu hỏi và lưu công thức riêng. Pilot giờ chấm theo bản chụp trong `03-config/formula.json`.
+
+| # | Quyết định |
+|---|---|
+| #1, #2 | Hiện "x/y tiêu chí có dữ liệu". CV có dữ liệu dưới 50% số tiêu chí hoặc dưới 50% trọng số: gắn **Cần xem xét**, độ tin cậy Thấp, điểm không bị trừ |
+| #3 | Giữ 50 cho tiêu chí chưa rõ, hiện thêm khoảng điểm (mọi tiêu chí chưa rõ = 0 đến = 100) |
+| #4 | Kinh nghiệm đạt: 80 khi vừa đạt ngưỡng, cộng tới 20 khi gấp đôi ngưỡng |
+| #5 | Đạt một phần: 40 + 40 × tỉ lệ đạt |
+| #6 | **Bỏ phạt trừ điểm** trong công thức mặc định: luật trừ điểm chỉ còn là cảnh báo, vì tiêu chí liên quan đã bị chấm thấp hơn |
+| #7 | Hướng dẫn: nếu JD bắt buộc lên văn phòng thì địa điểm là luật bắt buộc |
+| #8, #15 | Luật loại cứng chưa xác minh được (ví dụ một câu tự khai): gắn **Cần xem xét**, câu hỏi đưa vào phiếu gọi sàng lọc |
+
+**Kết quả chạy lại** (cùng output phân tích, chỉ đổi công thức):
+
+| Ứng viên | Công thức cũ (`spec03-v1`) | Công thức mặc định mới | Ghi chú |
+|---|---:|---:|---|
+| CAND-001 | #1 · 100 | #1 · 99,28 | Không còn bão hoà ở 100 |
+| CAND-005 | #3 · 67,39 | **#2 · 79,28** | Không bị phạt 15% vì thiếu 0,6 năm; vượt CAND-002 |
+| CAND-002 | #2 · 79,0 | #3 · 75,24 (70,24–80,24) | Kinh nghiệm vừa qua ngưỡng nên 87 thay vì 100 |
+| CAND-004 | #4 · 65,0 | #4 · 63,8 (28,8–98,8) · **Cần xem xét** | 1/7 tiêu chí có dữ liệu, độ tin cậy Thấp |
+| CAND-003 | #5 · 58,55 | #5 · 59 | Vẫn bị chặn trần loại cứng |
+
+Chạy pilot với `--formula spec03-v1` cho lại đúng các số cũ (đã kiểm tra trên bản sao). Các con số của công thức mặc định là giá trị khởi đầu, **chưa** được đối chiếu với cách recruiter thật xếp hạng (phép thử mù D2).

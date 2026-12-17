@@ -67,3 +67,29 @@ After the fixes, a CV whose name cannot be established is blocked (`full_name_un
 | 15 | **An almost empty CV now ranks above a real specialist** (68.0 vs 67.39). Applying suggestion #8 without fixing #2/#3 makes the problem worse: when the evidence is `unknown`, a hard_reject rule is only a warning | Decide #2, #3 and #8 **together**, e.g. `unknown` on a `hard_reject` rule caps the score at "needs review" |
 
 **Limit:** whoever played Claude in this run had read the original CVs and the hand-written output earlier in the same working session. So this is not a blind test. To compare assessment quality, re-run in a fresh Claude session given only the skill and the run folder.
+
+## Formula decision (2026-12-17)
+
+Findings #1–#8 and #15 are answered by the **default formula** `amberx-default@1` ([scoring/](../../.claude/skills/amberx-screen/scoring/README.md)). Each user confirms it on first use, or answers the questionnaire and saves their own. The pilot is now scored with the snapshot in `03-config/formula.json`.
+
+| # | Decision |
+|---|---|
+| #1, #2 | Show "x/y criteria with data". A CV with data for under 50% of the criteria or under 50% of the weight is flagged **needs review** (Cần xem xét), confidence Low, score not cut |
+| #3 | Keep 50 for unknown criteria, and show a score range (all unknown = 0 to = 100) |
+| #4 | Matched experience: 80 at the threshold, up to +20 at twice the threshold |
+| #5 | Partial: 40 + 40 × ratio |
+| #6 | **No score penalty** in the default formula: a penalty rule becomes a warning, since the linked criterion already scores the shortfall |
+| #7 | Guidance: if the JD requires on-site work, location is a mandatory rule |
+| #8, #15 | An unverifiable hard-reject rule (e.g. a one-line self-claim) flags **needs review**; the question goes to the screening call sheet |
+
+**Re-run** (same analysis output, only the formula changed):
+
+| Candidate | Old formula (`spec03-v1`) | New default formula | Note |
+|---|---:|---:|---|
+| CAND-001 | #1 · 100 | #1 · 99.28 | No longer saturates at 100 |
+| CAND-005 | #3 · 67.39 | **#2 · 79.28** | No flat 15% penalty for 0.6 years short; now above CAND-002 |
+| CAND-002 | #2 · 79.0 | #3 · 75.24 (70.24–80.24) | Experience just over the threshold scores 87, not 100 |
+| CAND-004 | #4 · 65.0 | #4 · 63.8 (28.8–98.8) · **needs review** | 1/7 criteria with data, confidence Low |
+| CAND-003 | #5 · 58.55 | #5 · 59 | Still capped by the hard reject |
+
+Running the pilot with `--formula spec03-v1` reproduces the old numbers exactly (checked on a copy). The default formula's numbers are starting values, **not yet** checked against how real recruiters rank (blind test D2).

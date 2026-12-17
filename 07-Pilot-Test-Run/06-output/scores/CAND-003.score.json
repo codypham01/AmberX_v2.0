@@ -3,19 +3,26 @@
   "requisition_id": "REQ-2026-001",
   "criteria_version": 1,
   "engine_version": "pilot-0.1",
+  "formula": "amberx-default@1",
   "base_score": 68.88,
-  "overall_score": 58.55,
+  "overall_score": 59,
+  "score_range": null,
   "band": "low",
+  "score_band": "low",
+  "needs_review": false,
+  "review_reasons": [],
+  "known_criteria": "6/7",
+  "known_weight_pct": 90,
   "mandatory_status": "failed_hard",
   "mandatory_findings": [
     {
       "rule_id": "mr_sap_5y",
       "description": "Tối thiểu 5 năm kinh nghiệm SAP",
       "status": "not_met",
-      "outcome": "failed_penalty",
+      "outcome": "warning",
       "failure_action": "score_penalty",
       "note": "sap_years = 4.9 (yêu cầu >= 5)",
-      "effect": "điểm × (1 − 15%)"
+      "effect": "công thức đang dùng không trừ điểm; chỉ cảnh báo"
     },
     {
       "rule_id": "mr_s4hana",
@@ -64,7 +71,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (tỉ lệ đạt ngưỡng năm = 0.99)"
+        "đạt một phần = 40 + 40×tỉ lệ (tỉ lệ đạt ngưỡng năm = 0.99)"
       ]
     },
     {
@@ -91,7 +98,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (2/4 kỹ năng yêu cầu)"
+        "đạt một phần = 40 + 40×tỉ lệ (2/4 kỹ năng yêu cầu)"
       ]
     },
     {
@@ -112,7 +119,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (mức partial mặc định)"
+        "đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định)"
       ]
     },
     {
@@ -126,7 +133,7 @@
       "assessment": "CV không có mục chứng chỉ.",
       "evidence": [],
       "notes": [
-        "unknown → neutral_partial = 50"
+        "chưa rõ → trung tính 50"
       ]
     },
     {
@@ -191,7 +198,7 @@
         }
       ],
       "notes": [
-        "partial = 40 + 40×ratio (mức partial mặc định)"
+        "đạt một phần = 40 + 40×tỉ lệ (mức partial mặc định)"
       ]
     }
   ],

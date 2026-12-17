@@ -7,6 +7,11 @@
   "timezone": "Asia/Ho_Chi_Minh",
   "email_signature": "",
   "runs_dir": "",
+  "formula": {
+    "active": "amberx-default@1",
+    "confirmed_at": null,
+    "confirmed_ref": null
+  },
   "integrations": {
     "job_posting": "auto",
     "email": "file",

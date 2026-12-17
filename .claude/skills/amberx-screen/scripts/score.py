@@ -18,6 +18,7 @@ PROFILES: dict
 OUT_SCORES: Path
 OUT_REPORT: Path
 VAULT_NAMES: list = []
+FORMULA: dict = {}  # tunable parameters, see ../scoring/README.md; set by main() or set_formula()
 
 DEFAULT_REPORT_NOTE = ("> ⚠️ **DỮ LIỆU GIẢ LẬP.** JD, CV và output của Claude trong báo cáo này đều do người làm pilot tự tạo, "
                        "không phải người thật và không gọi Claude API thật. Mục đích là kiểm thử quy trình và công thức chấm điểm.")
@@ -44,6 +45,15 @@ def load(run_dir: Path):
     vault = json.loads(vp.read_text(encoding="utf-8")) if vp.exists() else {}
     # Engine-side only: used to re-scan Claude's output for real names (V3). Never printed.
     VAULT_NAMES = [v["full_name"] for v in vault.values() if v.get("full_name")]
+
+
+def set_formula(f: dict):
+    global FORMULA
+    FORMULA = f
+
+
+def run_formula_path() -> Path:
+    return ROOT / "03-config" / "formula.json"
 
 
 def check_config(require_approval: bool = True) -> list:
@@ -176,20 +186,47 @@ def partial_ratio(crit, prof):
     return 0.5, "mức partial mặc định"
 
 
+def excess_ratio(crit, prof):
+    """For a matched experience criterion: how far above the threshold, 0..1 of the full bonus."""
+    ev, full = crit["expected_value"], FORMULA["matched"]["full_bonus_at_excess_ratio"]
+    keys = [(k, k[4:]) for k in ev if k.startswith("min_") and k.endswith("_years") and ev[k]]
+    vals = [(prof.get(pk), ev[k]) for k, pk in keys if prof.get(pk) is not None]
+    if not vals:
+        return None
+    return sum(min(1, max(0, (n - need) / need) / full) for n, need in vals) / len(vals)
+
+
+def unknown_policy(crit):
+    # an explicit per-criterion "zero" in requisition.json wins; otherwise the formula decides
+    return "zero" if crit.get("unknown_score_policy") == "zero" else FORMULA["unknown"]["policy"]
+
+
 def raw_score(crit, a, prof):
-    state, notes = a["match_state"], []
+    state, notes, F = a["match_state"], [], FORMULA
+    m, p = F["matched"], F["partial"]
     if state == "matched":
-        raw = 100.0
+        raw = float(m["base"] + m["max_bonus"])
+        if crit["metric_type"] == "experience" and m["experience_scale"] == "above_threshold":
+            x = excess_ratio(crit, prof)
+            if x is None:
+                raw = float(m["base"])
+                notes.append(f"đạt, không có số năm để tính phần vượt ngưỡng → {m['base']:g}")
+            else:
+                raw = round(m["base"] + m["max_bonus"] * x, 2)
+                notes.append(f"đạt = {m['base']:g} + {m['max_bonus']:g}×mức vượt ngưỡng ({x:.2f})")
+        elif crit["metric_type"] == "experience":
+            raw = float(m["base"])
     elif state == "not_matched":
         raw = 0.0
     elif state == "unknown":
-        pol = crit.get("unknown_score_policy", "neutral_partial")
-        raw = 50.0 if pol == "neutral_partial" else 0.0
-        notes.append(f"unknown → {pol} = {raw:g}")
+        pol = unknown_policy(crit)
+        raw = float(F["unknown"]["neutral_value"]) if pol == "neutral" else 0.0
+        notes.append({"neutral": f"chưa rõ → trung tính {raw:g}", "zero": "chưa rõ → 0",
+                      "exclude": "chưa rõ → bỏ khỏi phép tính"}[pol])
     else:
         r, why = partial_ratio(crit, prof)
-        raw = round(40 + 40 * r, 2)
-        notes.append(f"partial = 40 + 40×ratio ({why})")
+        raw = round(p["min"] + (p["max"] - p["min"]) * r, 2)
+        notes.append(f"đạt một phần = {p['min']:g} + {p['max'] - p['min']:g}×tỉ lệ ({why})")
     if crit["evidence_required"] and a["provenance"] == "ai_inferred" and raw > CFG["evidence_inference_cap"]:
         raw = float(CFG["evidence_inference_cap"])
         notes.append(f"chỉ có suy luận AI → giới hạn {CFG['evidence_inference_cap']}")
@@ -228,13 +265,25 @@ def band_of(score, th):
 
 def compute(cand_id, analysis, prof, thresholds=None):
     th = thresholds or CFG["band_thresholds"]
+    F = FORMULA
     by_id = {a["criterion_id"]: a for a in analysis["criterion_assessments"]}
-    items, base = [], 0.0
-    for c in CFG["criteria"]:
+    crits = CFG["criteria"]
+    excluded = {c["criterion_id"] for c in crits
+                if by_id[c["criterion_id"]]["match_state"] == "unknown" and unknown_policy(c) == "exclude"}
+    known_w = sum(c["weight_pct"] for c in crits if by_id[c["criterion_id"]]["match_state"] != "unknown")
+    denom = known_w if excluded else 100  # "exclude" re-normalises over the criteria that have data
+    items, base, lo, hi = [], 0.0, 0.0, 0.0
+    for c in crits:
         a = by_id[c["criterion_id"]]
         raw, notes = raw_score(c, a, prof)
-        contrib = round(raw * c["weight_pct"] / 100, 4)
+        w = 0 if c["criterion_id"] in excluded else c["weight_pct"]
+        contrib = round(raw * w / denom, 4) if denom else 0.0
         base += contrib
+        if a["match_state"] == "unknown":
+            hi += c["weight_pct"]
+        else:
+            lo += raw * c["weight_pct"] / 100
+            hi += raw * c["weight_pct"] / 100
         items.append({"criterion_id": c["criterion_id"], "name": c["name"], "weight_pct": c["weight_pct"],
                       "match_state": a["match_state"], "provenance": a["provenance"], "raw_score": raw,
                       "weighted_contribution": round(contrib, 2), "assessment": a["assessment"],
@@ -244,17 +293,36 @@ def compute(cand_id, analysis, prof, thresholds=None):
     findings = {f["rule_id"]: f for f in analysis["mandatory_findings"]}
     mf = [eval_rule(r, prof, findings) for r in CFG["mandatory_rules"]]
     final = base
+    review = []
     for r, f in zip(CFG["mandatory_rules"], mf):
         if f["outcome"] == "failed_penalty":
-            final *= (1 - r["penalty_pct"] / 100)
-            f["effect"] = f"điểm × (1 − {r['penalty_pct']}%)"
+            if F["score_penalty"]["enabled"]:
+                final *= (1 - r["penalty_pct"] / 100)
+                f["effect"] = f"điểm × (1 − {r['penalty_pct']}%)"
+            else:
+                f["outcome"] = "warning"
+                f["effect"] = "công thức đang dùng không trừ điểm; chỉ cảnh báo"
+        if r["failure_action"] == "hard_reject" and f["status"] == "unknown" and F["unknown_hard_rule"] == "needs_review":
+            review.append(f"chưa xác minh được yêu cầu bắt buộc: {r['description']}")
     for f in mf:
         if f["outcome"] == "failed_hard":
             final = min(final, CFG["hard_reject_ceiling"])
+            lo, hi = min(lo, CFG["hard_reject_ceiling"]), min(hi, CFG["hard_reject_ceiling"])
             f["effect"] = f"điểm bị chặn trần {CFG['hard_reject_ceiling']}"
     final = round(final, 2)
     order = ["failed_hard", "failed_penalty", "warning", "passed"]
     m_status = next((s for s in order if any(f["outcome"] == s for f in mf)), "passed")
+
+    n_known = sum(i["match_state"] != "unknown" for i in items)
+    known_pct = 100 * n_known / len(items)
+    t = F["thin_cv"]
+    thin = t["enabled"] and (known_pct < t["min_known_criteria_pct"] or known_w < t["min_known_weight_pct"])
+    if thin:
+        review.insert(0, f"CV ít thông tin: {n_known}/{len(items)} tiêu chí, {known_w:g}% trọng số có dữ liệu")
+    needs_review = bool(review) and m_status != "failed_hard"
+    has_unknown = n_known < len(items)
+    lo, hi = round(lo, 2), round(hi, 2)
+    score_range = [lo, hi] if F["unknown"]["show_range"] and has_unknown and hi > lo else None
 
     scored = [i for i in items if i["match_state"] != "unknown"]
     explicit = [i for i in scored if i["provenance"] == "cv_explicit"]
@@ -266,6 +334,8 @@ def compute(cand_id, analysis, prof, thresholds=None):
     conf = round(100 * (CONF_W["completeness"] * comp["field_completeness"] + CONF_W["parse"] * comp["parse_quality"]
                         + CONF_W["evidence"] * comp["evidence_directness"] + CONF_W["consistency"] * comp["source_consistency"]))
     level = "high" if conf >= 80 else "medium" if conf >= 55 else "low"
+    if thin:
+        level = "low"  # pilot finding #2: a thin CV must never read as medium/high confidence
     reasons = []
     if comp["field_completeness"] < 0.7:
         reasons.append(f"CV thiếu thông tin ({len(items) - len(scored)}/{len(items)} tiêu chí không có dữ liệu)")
@@ -275,8 +345,12 @@ def compute(cand_id, analysis, prof, thresholds=None):
         reasons.append("thiếu mốc thời gian làm việc, số năm chỉ là tự khai")
 
     return {"candidate_id": cand_id, "requisition_id": CFG["requisition_id"], "criteria_version": CFG["criteria_version"],
-            "engine_version": CFG["engine_version"], "base_score": base, "overall_score": final,
-            "band": band_of(final, th), "mandatory_status": m_status, "mandatory_findings": mf,
+            "engine_version": CFG["engine_version"], "formula": f"{F['formula_id']}@{F['version']}",
+            "base_score": base, "overall_score": final, "score_range": score_range,
+            "band": "needs_review" if needs_review else band_of(final, th), "score_band": band_of(final, th),
+            "needs_review": needs_review, "review_reasons": review,
+            "known_criteria": f"{n_known}/{len(items)}", "known_weight_pct": known_w,
+            "mandatory_status": m_status, "mandatory_findings": mf,
             "confidence_score": conf, "confidence_level": level, "confidence_components": comp,
             "confidence_reasons": reasons, "evidence_coverage_pct": coverage, "breakdown": items,
             "is_stale": False, "override": None}
@@ -299,7 +373,8 @@ def check_invariants(score, analysis, prof):
 
 
 # ---------------------------------------------------------------- report (VN)
-BAND_VI = {"excellent": "Xuất sắc", "strong": "Mạnh", "good": "Tốt", "moderate": "Trung bình", "low": "Thấp"}
+BAND_VI = {"excellent": "Xuất sắc", "strong": "Mạnh", "good": "Tốt", "moderate": "Trung bình", "low": "Thấp",
+           "needs_review": "Cần xem xét"}
 LEVEL_VI = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
 PROV_VI = {"cv_explicit": "📄 Có trong CV", "ai_inferred": "🤖 AI suy luận", "missing": "∅ Không có thông tin"}
 STATE_VI = {"matched": "✅ Đạt", "partially_matched": "◐ Đạt một phần", "not_matched": "❌ Không đạt", "unknown": "❔ Chưa rõ"}
@@ -312,6 +387,11 @@ def fmt(x):
     return f"{x:.2f}".rstrip("0").rstrip(".")
 
 
+def fmt_score(r):
+    rg = r.get("score_range")
+    return f"{fmt(r['overall_score'])} ({fmt(rg[0])}–{fmt(rg[1])})" if rg else fmt(r["overall_score"])
+
+
 def build_report(results, ranking, val_logs, inv_logs, privacy):
     L = []
     w = L.append
@@ -320,6 +400,7 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     w(CFG.get("report_note", DEFAULT_REPORT_NOTE))
     w("")
     w(f"- **Mã yêu cầu:** {CFG['requisition_id']} · **Mẫu chấm điểm:** {CFG['scoring_template']} · **criteria_version:** {CFG['criteria_version']} · **engine:** {CFG['engine_version']}")
+    w(f"- **Công thức chấm điểm:** {FORMULA['label']} (`{FORMULA['formula_id']}@{FORMULA['version']}`)")
     w(f"- **Số CV:** {len(results)} · **Ngưỡng band:** Xuất sắc ≥{CFG['band_thresholds']['excellent']}, Mạnh ≥{CFG['band_thresholds']['strong']}, Tốt ≥{CFG['band_thresholds']['good']}, Trung bình ≥{CFG['band_thresholds']['moderate']}")
     w("- Điểm do engine tính, Claude chỉ đánh giá bằng chứng. Khuyến nghị chỉ mang tính tham khảo; quyết định cuối cùng thuộc về recruiter.")
     w("")
@@ -350,13 +431,19 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
 
     w("## 2. Bảng xếp hạng")
     w("")
-    w("| Hạng | Ứng viên | Điểm | Band | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |")
-    w("|---:|---|---:|---|---|---:|---|---|")
+    w("| Hạng | Ứng viên | Điểm (khoảng) | Band | Tiêu chí có dữ liệu | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |")
+    w("|---:|---|---:|---|---:|---|---:|---|---|")
     for k, cid in enumerate(ranking, 1):
         r = results[cid]
-        w(f"| {k} | {cid} | **{fmt(r['overall_score'])}** | {BAND_VI[r['band']]} | {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) | {fmt(r['evidence_coverage_pct'])}% | {MSTAT_VI[r['mandatory_status']]} | {REC_VI[r['_analysis']['recommendation']]} |")
+        w(f"| {k} | {cid} | **{fmt_score(r)}** | {BAND_VI[r['band']]} | {r['known_criteria']} | {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) | {fmt(r['evidence_coverage_pct'])}% | {MSTAT_VI[r['mandatory_status']]} | {REC_VI[r['_analysis']['recommendation']]} |")
     w("")
-    w("Ứng viên bị loại cứng luôn xếp dưới các ứng viên còn lại, nhưng vẫn hiển thị kèm lý do (SPEC-SCORE-002). Ứng viên bằng điểm được xếp theo độ phủ bằng chứng, rồi đến độ tin cậy.")
+    order_note = (" Ứng viên \"Cần xem xét\" (CV ít thông tin hoặc yêu cầu bắt buộc chưa xác minh) xếp sau người đã đủ thông tin; điểm của họ không bị trừ."
+                  if FORMULA["needs_review_ranked_after_verified"] else "")
+    w("Ứng viên bị loại cứng luôn xếp dưới các ứng viên còn lại, nhưng vẫn hiển thị kèm lý do (SPEC-SCORE-002)." + order_note
+      + " Ứng viên bằng điểm được xếp theo độ phủ bằng chứng, rồi đến độ tin cậy.")
+    if any(r.get("score_range") for r in results.values()):
+        w("")
+        w("Khoảng điểm: thấp nhất nếu mọi tiêu chí chưa rõ đều 0, cao nhất nếu đều đạt 100. Khoảng càng rộng thì điểm càng chưa chắc.")
     w("")
 
     w("### So sánh theo tiêu chí (điểm đóng góp / trọng số)")
@@ -371,16 +458,21 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
             cells.append(f"{fmt(i['weighted_contribution'])}{mark}")
         w(f"| {c['name']} | {c['weight_pct']}% | " + " | ".join(cells) + " |")
     w("")
-    w("❔ = chưa có thông tin, tính giá trị trung tính 50 và không tính vào độ phủ · 🤖 = chỉ có suy luận của AI")
+    unk_txt = {"neutral": f"tính giá trị trung tính {FORMULA['unknown']['neutral_value']:g}", "zero": "tính 0",
+               "exclude": "bỏ khỏi phép tính"}[FORMULA["unknown"]["policy"]]
+    w(f"❔ = chưa có thông tin, {unk_txt} và không tính vào độ phủ · 🤖 = chỉ có suy luận của AI")
     w("")
 
     w("## 3. Chi tiết từng ứng viên")
     for k, cid in enumerate(ranking, 1):
         r, a = results[cid], results[cid]["_analysis"]
         w("")
-        w(f"### {k}. {cid} · {fmt(r['overall_score'])}/100 · {BAND_VI[r['band']]}")
+        w(f"### {k}. {cid} · {fmt_score(r)}/100 · {BAND_VI[r['band']]}")
         w("")
-        w(f"**Độ tin cậy:** {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) · **Độ phủ bằng chứng:** {fmt(r['evidence_coverage_pct'])}% · **Yêu cầu bắt buộc:** {MSTAT_VI[r['mandatory_status']]}")
+        if r["needs_review"]:
+            w(f"**Cần xem xét** (điểm không bị trừ; band theo điểm là {BAND_VI[r['score_band']]}): " + "; ".join(r["review_reasons"]) + ".")
+            w("")
+        w(f"**Tiêu chí có dữ liệu:** {r['known_criteria']} ({fmt(r['known_weight_pct'])}% trọng số) · **Độ tin cậy:** {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) · **Độ phủ bằng chứng:** {fmt(r['evidence_coverage_pct'])}% · **Yêu cầu bắt buộc:** {MSTAT_VI[r['mandatory_status']]}")
         if r["confidence_reasons"]:
             w("")
             w("Lý do độ tin cậy chưa cao: " + "; ".join(r["confidence_reasons"]) + ".")
@@ -441,12 +533,39 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     return "\n".join(L) + "\n"
 
 
-def main(run_dir, require_approval=True):
+def resolve_formula(require_confirmed: bool, override: dict | None = None, refresh: bool = False):
+    """Formula for this run: the run's own snapshot (03-config/formula.json) if it has one, else the
+    user's active formula, which must be confirmed. Returns (formula, problems, source)."""
+    import formula as fm  # local import: the pilot wrapper loads this module without the CLI
+    snap = run_formula_path()
+    if override is not None:
+        f, src = override, "chỉ định khi chạy"
+    elif snap.exists() and not refresh:
+        f, src = json.loads(snap.read_text(encoding="utf-8")), "đã lưu trong run (03-config/formula.json)"
+    else:
+        f, confirmed = fm.active()
+        src = "công thức đang dùng của người dùng"
+        if require_confirmed and not confirmed:
+            return f, [f"người dùng chưa xác nhận công thức {fm.ref_of(f)}: chạy `formula show`, đọc cho họ, "
+                       "rồi `formula accept` khi họ đồng ý"], src
+    errs = fm.validate(f)
+    return f, [f"formula: {e}" for e in errs], src
+
+
+def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
     """Score every analysed candidate in run_dir. Returns (ranking, problems)."""
     load(run_dir)
     problems = check_config(require_approval)
     if problems:
         return [], [f"requisition.json: {e}" for e in problems]
+    f, fproblems, src = resolve_formula(require_approval, formula, refresh_formula)
+    if fproblems:
+        return [], fproblems
+    set_formula(f)
+    snap = run_formula_path()
+    if formula is None and (refresh_formula or not snap.exists()):
+        snap.write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Công thức: {f['label']} ({f['formula_id']}@{f['version']}), {src}")
     OUT_SCORES.mkdir(parents=True, exist_ok=True)
     OUT_REPORT.mkdir(exist_ok=True)
     results, val_logs, inv_logs, privacy = {}, {}, {}, {}
@@ -484,11 +603,15 @@ def main(run_dir, require_approval=True):
         return [], problems + ["không có ứng viên nào chấm được"]
 
     mrank = {"passed": 0, "warning": 1, "failed_penalty": 2, "failed_hard": 3}
+    after = FORMULA["needs_review_ranked_after_verified"]
     ranking = sorted(results, key=lambda c: (results[c]["mandatory_status"] == "failed_hard",
+                                             after and results[c]["needs_review"],
                                              -results[c]["overall_score"], -results[c]["evidence_coverage_pct"],
                                              -results[c]["confidence_score"], mrank[results[c]["mandatory_status"]], c))
     (ROOT / "06-output" / "ranking.json").write_text(json.dumps(
-        [{"rank": k, "candidate_id": c, "overall_score": results[c]["overall_score"], "band": results[c]["band"],
+        [{"rank": k, "candidate_id": c, "overall_score": results[c]["overall_score"],
+          "score_range": results[c]["score_range"], "band": results[c]["band"],
+          "known_criteria": results[c]["known_criteria"],
           "confidence_score": results[c]["confidence_score"], "evidence_coverage_pct": results[c]["evidence_coverage_pct"],
           "mandatory_status": results[c]["mandatory_status"]} for k, c in enumerate(ranking, 1)],
         ensure_ascii=False, indent=2), encoding="utf-8")
@@ -498,6 +621,6 @@ def main(run_dir, require_approval=True):
     for k, c in enumerate(ranking, 1):
         r = results[c]
         bad = [n for n, ok in inv_logs[c] if not ok]
-        print(f"#{k} {c}: {r['overall_score']} {r['band']} conf={r['confidence_score']}({r['confidence_level']}) "
+        print(f"#{k} {c}: {r['overall_score']} {r['score_range'] or ''} {r['band']} data={r['known_criteria']} conf={r['confidence_score']}({r['confidence_level']}) "
               f"cov={r['evidence_coverage_pct']}% mand={r['mandatory_status']} invariants={'OK' if not bad else bad}")
     return ranking, problems
