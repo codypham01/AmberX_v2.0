@@ -4,6 +4,8 @@ Dùng khi người dùng **không đồng ý** với công thức mặc định.
 
 Không hỏi gì về phần khoá cứng ([README.md](README.md) § Phần khoá cứng). Nếu người dùng muốn đổi phần đó, ví dụ "cho máy tự loại người không đạt", giải thích vì sao không được (luật về AI rủi ro cao và quyết định tự động, xem [05-Product-Strategy/05 §3](../../../../05-Product-Strategy/05-ta-automation-research.md)) và ghi ý kiến của họ vào phần ghi chú.
 
+Nếu người dùng đã tự điền [phieu-cau-hoi-recruiter.md](phieu-cau-hoi-recruiter.md), các câu có cùng số với file này: chuyển từng câu trả lời theo cột "Ghi vào", bỏ qua phần họ không đánh dấu. Câu nào họ trả lời không rõ thì hỏi lại, đừng đoán.
+
 Tình huống mẫu dùng chung: *Vị trí cần 5 năm kinh nghiệm SAP. Có 7 tiêu chí: kinh nghiệm 30%, kỹ năng 30%, ngành 15%, chứng chỉ 10%, học vấn, ngoại ngữ, địa điểm mỗi mục 5%.*
 
 ## Phần 1. CV không nhắc tới một tiêu chí
@@ -48,6 +50,7 @@ Lưu ý cho người dùng: vượt quá nhiều đôi khi là dấu hiệu quá
 **3.1** Yêu cầu 4 kỹ năng, ứng viên có 2. Bạn cho tiêu chí kỹ năng bao nhiêu trên 100?
 - Mặc định là 60: thang "đạt một phần" chạy từ 40 (gần như không đạt) tới 80 (gần đủ).
 - Nếu họ trả lời một con số X cho 2/4, ghi `partial.min` và `partial.max` sao cho `min + (max − min) × 0.5 = X`. Hỏi thêm: "có 1/4 thì bao nhiêu?" để chốt cả hai đầu.
+- Phiếu recruiter hỏi cả 1/4, 2/4 và 3/4 (giá trị A, B, C). Lấy `bước = (C − A) ÷ 0.5`, `partial.min = A − bước × 0.25`, `partial.max = partial.min + bước`. Nếu B lệch xa `(A + C) ÷ 2`, nói với người dùng rằng engine chấm theo đường thẳng, rồi hỏi họ ưu tiên giữ con số nào. Kết quả phải thoả 0 ≤ min < max ≤ 100.
 
 ## Phần 4. CV quá ít thông tin
 

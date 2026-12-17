@@ -6,13 +6,14 @@ Thư mục này giữ các công thức chấm điểm có sẵn của AmberX. M
 |---|---|
 | `default.json` | Công thức mặc định (`amberx-default`). Dựa trên phát hiện pilot #1–#8, #15 và khảo sát TA ([05-Product-Strategy/08](../../../../05-Product-Strategy/08-ta-survey-results.md)) |
 | `spec03-v1.json` | Công thức cũ trước 2026-12-17. Chỉ để so sánh và chạy lại pilot; không đề xuất cho người dùng |
-| `questionnaire.md` | Bộ câu hỏi khai thác công thức người dùng muốn |
+| `questionnaire.md` | Bộ câu hỏi khai thác công thức người dùng muốn, viết cho Claude (mỗi câu trả lời ghi vào tham số nào) |
+| `phieu-cau-hoi-recruiter.md` | Cùng bộ câu hỏi, bản dành cho recruiter: chỉ có câu hỏi và ô đánh dấu, để gửi hoặc in ra cho họ tự điền |
 
 ## Quy trình
 
 1. **Lần đầu** (chưa có `formula.confirmed_at` trong `amberx.local.json`): chạy `A formula show`, đọc cho người dùng **cả hai phần**, phần khoá cứng và phần đổi được. Hỏi họ có đồng ý không.
 2. **Đồng ý:** `A formula accept`. Lệnh ghi công thức đang dùng, phiên bản và ngày xác nhận vào `amberx.local.json`.
-3. **Không đồng ý:** hỏi theo [questionnaire.md](questionnaire.md), chỉ những phần họ muốn đổi. Viết file JSON theo bảng tham số bên dưới, đọc lại cho họ bằng lời, chờ họ duyệt, rồi `A formula save <file>`. Lệnh kiểm tra file, lưu thành phiên bản mới trong `amberx.local/formulas/` (git-ignored) và đặt làm công thức đang dùng. Sau đó chạy `A formula show` và `A formula accept` để người dùng xác nhận bản đã lưu.
+3. **Không đồng ý:** hỏi theo [questionnaire.md](questionnaire.md), chỉ những phần họ muốn đổi. Nếu họ muốn tự điền, đưa họ [phieu-cau-hoi-recruiter.md](phieu-cau-hoi-recruiter.md) rồi chuyển câu trả lời theo questionnaire.md (cùng số câu). Viết file JSON theo bảng tham số bên dưới, đọc lại cho họ bằng lời, chờ họ duyệt, rồi `A formula save <file>`. Lệnh kiểm tra file, lưu thành phiên bản mới trong `amberx.local/formulas/` (git-ignored) và đặt làm công thức đang dùng. Sau đó chạy `A formula show` và `A formula accept` để người dùng xác nhận bản đã lưu.
 4. **Mỗi lần duyệt tiêu chí (Gate 1)**: nhắc tên và phiên bản công thức đang dùng. `score` chép công thức đó vào `03-config/formula.json` của run, nên chấm lại run cũ luôn ra cùng kết quả, kể cả khi người dùng đổi công thức sau đó.
 5. **Đổi về mặc định:** `A formula use amberx-default`, rồi `A formula accept`.
 
