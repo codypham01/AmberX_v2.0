@@ -17,7 +17,8 @@ Talk to the user in their language (usually Vietnamese). Works on any machine an
 4. **Missing information is not a negative finding.** Mark it `unknown` / `missing` and add it to `why_not_items` as `validation_needed`.
 5. **Every quote must be copied verbatim from the ai_cv file.** The engine drops quotes it cannot find. When more than half are dropped, the whole analysis is rejected.
 6. **Do not reject, email or contact anyone, do not post anything, and do not record a decision on your own.** `decide` is run only with the decision and reason the user gave you, in their words. Posting a job is the user's click.
-7. **Real candidate data:** before running on real CVs, confirm with the user that they are allowed to process them here. CVs from an employer need that employer's permission. Do not commit anything under `runs/` or `amberx.local.json`; both are git-ignored on purpose.
+7. **The scoring formula is the user's.** Never run `formula accept` or `formula save` unless the user has just said yes to that exact formula, after you read them both parts of `formula show` (locked and changeable). Never edit `03-config/formula.json` or `amberx.local/` by hand.
+8. **Real candidate data:** before running on real CVs, confirm with the user that they are allowed to process them here. CVs from an employer need that employer's permission. Do not commit anything under `runs/` or `amberx.local.json`; both are git-ignored on purpose.
 
 ## Commands
 
@@ -31,7 +32,8 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 | `A prepare $RUN` | Files → text (OCR for scans) → anonymise → Privacy Gate |
 | `A jdcheck $RUN` | Advisory JD check: discriminatory wording, missing info, criteria the JD never mentions |
 | `A status $RUN` | What is done, what is TODO, each candidate's latest decision |
-| `A score $RUN` | Validates your output, scores, ranks, writes the markdown report |
+| `A formula show` / `accept` / `use REF` / `save FILE` / `list` | The user's scoring formula: show it in plain words, record the user's confirmation, switch to another, save a new one from the questionnaire. See [scoring/README.md](scoring/README.md) |
+| `A score $RUN [--use-active-formula]` | Validates your output, scores, ranks, writes the markdown report. Uses the formula saved in the run, or the user's confirmed formula on the first score (then saves it in the run) |
 | `A export $RUN` | CSV, Excel, Word, PDF report + screening call sheet in `07-report/` |
 | `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/hired/withdrawn> --reason "…" [--stage …] [--source …]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
 | `A kit $RUN` | Intake, interview kit and debrief templates in `08-hiring/` |
@@ -40,6 +42,14 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 
 ### 0. First run on this machine
 Run `doctor`. If it says `amberx.local.json` is not created, run `setup` and show the user the doctor output. **MISSING** lines block the run; **OPTIONAL** lines only disable one feature (OCR, Excel, PDF), and the output says which. Do not install anything without the user's yes.
+
+If doctor says the scoring formula is **TODO** (not confirmed), settle it now, before any CV work:
+1. Run `formula show` and read the user **both** parts in their language: the locked part (they cannot change it, but must confirm they know it) and the changeable part. Ask whether they agree.
+2. Yes → `formula accept`.
+3. No → ask which parts they want different, then ask only those questions from [scoring/questionnaire.md](scoring/questionnaire.md). Write the JSON as [scoring/README.md](scoring/README.md) describes, read every change back in plain words with the questionnaire's example, and wait for their yes. Then `formula save <file>`, `formula show`, and `formula accept` once they confirm the saved version.
+4. If they want to change a locked rule, explain why it cannot be changed and carry on.
+
+The user can change their formula later the same way, or go back with `formula use amberx-default`. A new formula applies to runs scored after it; an old run keeps the formula saved in its `03-config/formula.json` unless the user asks to re-score it with `score --use-active-formula`.
 
 ### 1. Set up the requisition
 Run `init`. Tell the user to put files in two places:
@@ -61,7 +71,7 @@ Run `prepare`. It prints one line per CV: the PII categories removed and the gat
 1. Run `jdcheck` and show its findings. A **block** finding (discriminatory wording) must be raised with the user; the JD should be fixed before it is posted.
 2. Read `01-input/jd/jd.md` (and `08-hiring/intake.md` if filled in) and fill in `03-config/requisition.json`, starting from the template that `init` wrote. The field rules are in [references/requisition-guide.md](references/requisition-guide.md).
 3. Run `jdcheck` again: it now also warns about criteria the JD never mentions (candidates cannot know to show them).
-4. Show the user a compact table with four parts: criteria and weights, the mandatory rules with their `failure_action`, the band thresholds, and the two open formula issues listed in the guide. **Stop and wait for explicit approval.** Apply the user's changes. Only once they approve, set `approval.approved_by` to `decided_by_label` from `amberx.local.json` (default `"recruiter"`), set `approval.approved_at` to today's ISO date, and put their changes in `notes`. `score` refuses to run without this.
+4. Show the user a compact table with four parts: criteria and weights, the mandatory rules with their `failure_action`, the band thresholds, and the scoring formula in use (its name and ref from `formula show`, one line; the user can change it here). **Stop and wait for explicit approval.** Apply the user's changes. Only once they approve, set `approval.approved_by` to `decided_by_label` from `amberx.local.json` (default `"recruiter"`), set `approval.approved_at` to today's ISO date, and put their changes in `notes`. `score` refuses to run without this.
 
 ### 5. Job post (optional, B3)
 If the user wants to post the job, follow [references/integrations.md](references/integrations.md) § Job post. Preview at most; the user posts.
@@ -79,8 +89,8 @@ Run `score`. If a candidate comes back `ai_failed` or `parsed_profiles: …`, fi
 ### 8. Report back
 Give the user:
 - the files in `07-report/` (Excel to filter, Word/PDF for the hiring manager, the screening call sheet)
-- the ranking table (id, score, band, confidence, mandatory status)
-- what needs a human look: low confidence, many `unknown` criteria, hard-rejected candidates (still shown, with reasons), and the questions in the call sheet
+- the ranking table (id, score with its range, band, criteria with data "x/y", confidence, mandatory status)
+- what needs a human look: **Cần xem xét** candidates and their reasons (thin CV, a must-have not verified; their score is not cut), low confidence, hard-rejected candidates (still shown, with reasons), and the questions in the call sheet
 
 End by reminding them that the shortlist decision is theirs, and how to record it: `decide $RUN CAND-NNN shortlist --reason "…"` (a reason is required; names, contacts and protected attributes are refused). Changing weights only needs `score` and `export` again, with no re-assessment.
 
@@ -90,5 +100,5 @@ After Gate 1, `kit` writes the interview kit; after a `shortlist` / `advance` de
 ## Known limits (say so when relevant)
 - Name masking uses regex. It covers the name label, `candidates.csv` and a first-line guess, plus unaccented and reversed forms of the name. There is no NER yet (spec 06), so ask the user to skim one `ai_cv.md` per batch.
 - OCR quality depends on the scan. Tesseract needs its Vietnamese language data (`vie`).
-- The 8 formula issues in `07-Pilot-Test-Run/07-report/REQ-2026-001_findings_EN.md` are not decided yet. The scores follow the current spec 03 formula. Do not use the scores on real candidates before the user has decided findings #2, #3, #8 and #15.
+- The default formula (`amberx-default@1`) answers pilot findings #1–#8 and #15, but its numbers (neutral 50, the 80 + 20 scale, the 50% thin-CV line) are starting values, not yet checked against recruiters' own rankings (blind test D2). Say so when the user asks how far to trust the scores.
 - Email drafts and interview scheduling are not part of v2.0.

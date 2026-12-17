@@ -1,0 +1,32 @@
+{
+  "formula_id": "amberx-default",
+  "version": 1,
+  "label": "Công thức mặc định AmberX (2026-12-17)",
+  "based_on": null,
+  "created_at": "2026-12-17",
+  "unknown": {
+    "policy": "neutral",
+    "neutral_value": 50,
+    "show_range": true
+  },
+  "matched": {
+    "experience_scale": "above_threshold",
+    "base": 80,
+    "max_bonus": 20,
+    "full_bonus_at_excess_ratio": 1.0
+  },
+  "partial": {
+    "min": 40,
+    "max": 80
+  },
+  "thin_cv": {
+    "enabled": true,
+    "min_known_criteria_pct": 50,
+    "min_known_weight_pct": 50
+  },
+  "unknown_hard_rule": "needs_review",
+  "score_penalty": {
+    "enabled": false
+  },
+  "needs_review_ranked_after_verified": true
+}

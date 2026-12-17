@@ -13,7 +13,7 @@ Worked example: `07-Pilot-Test-Run/03-config/requisition.json`. Full rules: `02-
 | `weight_pct` | Integers. **All weights must sum to 100.** Put most of the weight on what the JD says is required |
 | `expected_value` | See below |
 | `evidence_required` | `true` when the JD needs proof (experience, skills, certifications). With `true`, a criterion backed only by inference is capped at `evidence_inference_cap` |
-| `unknown_score_policy` | `neutral_partial` (unknown = 50) is the spec default. Use `zero` only if the recruiter asks |
+| `unknown_score_policy` | Leave `neutral_partial`: the user's scoring formula decides how unknown criteria count. Set `zero` only if the recruiter wants this one criterion to count 0 when unknown, whatever the formula says |
 
 `expected_value` per metric type. The engine computes `partially_matched` from the first two; for the others you decide the state from the evidence:
 
@@ -30,17 +30,17 @@ Worked example: `07-Pilot-Test-Run/03-config/requisition.json`. Full rules: `02-
 | `mandatory_rule_id` | `mr_<snake_case>` |
 | `linked_criterion_id` | An existing `criterion_id` |
 | `condition` | Either `{"field": "<profile field>", "op": ">=", "value": N}` (deterministic, from the profile) or `{"source": "ai_finding"}` (you report met / not_met / unknown in `mandatory_findings`) |
-| `failure_action` | `hard_reject` (score capped at `hard_reject_ceiling`, the candidate is still shown), `score_penalty` (needs `penalty_pct`), or `warning_only` |
+| `failure_action` | `hard_reject` (score capped at `hard_reject_ceiling`, the candidate is still shown) or `warning_only`. `score_penalty` (needs `penalty_pct`) only works when the user's formula has `score_penalty.enabled = true`; otherwise the engine treats it as a warning |
 | `unknown_treatment` | `treat_as_warning` (default) |
 
 Only make a rule when the JD calls something a must-have. Keep `hard_reject` for true deal-breakers.
 
-## Two open formula issues to tell the recruiter at Gate 1
+## Formula points to keep in mind at Gate 1
 
-From the pilot findings (not decided yet):
+The formula itself is the user's (see `../scoring/README.md`); name it in one line at Gate 1. Two points still depend on how you draft and assess:
 
-1. **`score_penalty` is a flat percentage.** Missing a threshold by a small margin costs as much as missing it by a lot (finding #6). Suggest `warning_only` when the threshold is soft.
-2. **`hard_reject` with `source: ai_finding` accepts a one-line self-claim** (finding #8). When you assess, mark the rule `met` only if there is context (project, year, role). Otherwise mark it `unknown`.
+1. **A threshold that is a must-have but not a deal-breaker** (5 years, but 4.5 is fine): don't make it a rule. The experience criterion already scores 4.5 years lower. Use `warning_only` if the recruiter wants it flagged.
+2. **`hard_reject` with `source: ai_finding`:** when you assess, mark the rule `met` only if there is context (project, year, role). A one-line self-claim is `unknown` (finding #8); with the default formula that puts the candidate in **Cần xem xét** and the question goes to the call sheet.
 
 ## Approval
 

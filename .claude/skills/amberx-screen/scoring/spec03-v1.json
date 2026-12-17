@@ -1,0 +1,32 @@
+{
+  "formula_id": "spec03-v1",
+  "version": 1,
+  "label": "Công thức cũ theo spec 03 trước 2026-12-17 (chỉ để so sánh và kiểm thử lại pilot)",
+  "based_on": null,
+  "created_at": "2026-12-10",
+  "unknown": {
+    "policy": "neutral",
+    "neutral_value": 50,
+    "show_range": false
+  },
+  "matched": {
+    "experience_scale": "flat",
+    "base": 100,
+    "max_bonus": 0,
+    "full_bonus_at_excess_ratio": 1.0
+  },
+  "partial": {
+    "min": 40,
+    "max": 80
+  },
+  "thin_cv": {
+    "enabled": false,
+    "min_known_criteria_pct": 50,
+    "min_known_weight_pct": 50
+  },
+  "unknown_hard_rule": "warning",
+  "score_penalty": {
+    "enabled": true
+  },
+  "needs_review_ranked_after_verified": false
+}

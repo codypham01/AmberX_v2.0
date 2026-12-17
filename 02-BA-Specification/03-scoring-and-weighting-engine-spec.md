@@ -39,26 +39,47 @@ Scoring runs as an ordered pipeline. Each stage produces evidence-backed sub-res
 
 ## 4. Score computation
 
+### 4.0 Scoring formula (per user)
+
+*Added 2026-12-17, from pilot findings #1–#8 and #15 and the TA survey ([05-Product-Strategy/08](../05-Product-Strategy/08-ta-survey-results.md)).*
+
+The tunable parameters of this section live in a **scoring formula**, not in code. AmberX ships a default (`amberx-default`); each user confirms it on first use or answers a questionnaire and saves their own. A requisition is scored with the formula snapshotted into it on first scoring, so re-scoring a past requisition reproduces its numbers (`SPEC-SCORE-001`). Files and questionnaire: `.claude/skills/amberx-screen/scoring/`.
+
+| Part | Locked or changeable | Default |
+|---|---|---|
+| No auto-reject; protected attributes never scored; quotes required; anonymise first; weighted sum with Σ weights = 100 | **Locked** (shown to and confirmed by the user, never changeable) | — |
+| How `unknown` counts (§4.1) | Changeable | neutral 50, with a score range shown |
+| Matched scale for experience (§4.1) | Changeable | 80 at the threshold + up to 20 above it |
+| Partial scale (§4.1) | Changeable | 40 + 40 × ratio |
+| Thin-CV rule (§4.6) | Changeable | < 50% of criteria or < 50% of weight with data → `needs_review` |
+| Unverifiable `hard_reject` rule (§4.6) | Changeable | → `needs_review` |
+| `score_penalty` (§4.4) | Changeable | **Off**: a failed penalty rule becomes a warning |
+| Rank `needs_review` after verified candidates | Changeable | On |
+
+`SPEC-SCORE-007` — The engine refuses to score until the user has confirmed a formula (both its locked and changeable parts). Every score record carries the formula reference (`formula_id@version`).
+
 ### 4.1 Per-criterion raw score
 
 Each criterion receives `raw_score ∈ [0, 100]` from its stage:
 
-| `match_state` | Default `raw_score` | Notes |
+| `match_state` | `raw_score` (default formula) | Notes |
 |---|---|---|
-| `matched` | 100 | Full evidence-backed match |
-| `partially_matched` | 40–80 | Stage-computed; the engine records why the partial value was chosen |
+| `matched` | Experience: `base + max_bonus × excess` = 80 + 20 × min(1, (years − threshold) ÷ threshold ÷ full_bonus_at_excess_ratio), averaged over the year keys. Other criteria: `base + max_bonus` = 100 | Pilot finding #4: 9 years and 5 years no longer both saturate at 100 |
+| `partially_matched` | `partial.min + (partial.max − partial.min) × ratio` = 40 + 40 × ratio | Ratio = years ÷ threshold, or skills held ÷ skills required; 0.5 when no ratio can be computed (finding #5) |
 | `not_matched` | 0 | Confirmed absence, evidenced |
-| `unknown` | `unknown_score_policy` | See below — the default is **not** zero |
+| `unknown` | Formula `unknown.policy` | See below — the default is **not** zero |
 
-**`unknown_score_policy`** (configurable per criterion, default `neutral_partial`):
+**`unknown_score_policy`** (the formula's `unknown.policy`; a criterion may still set `zero` explicitly in its requisition):
 
 | Policy | Behavior | Use when |
 |---|---|---|
-| `neutral_partial` (default) | `raw_score = 50`, and the criterion is excluded from evidence coverage | Missing data should not be read as a negative |
+| `neutral_partial` (default; formula value `neutral`) | `raw_score = neutral_value` (default 50), and the criterion is excluded from evidence coverage | Missing data should not be read as a negative |
 | `zero` | `raw_score = 0` | The organization explicitly treats "not stated" as "not held" for this criterion |
-| `exclude_and_renormalize` | The criterion is removed and remaining weights are renormalized to 100% | The criterion is irrelevant for this candidate (e.g. a certification the role later dropped) |
+| `exclude_and_renormalize` (formula value `exclude`) | The criterion is removed and remaining weights are renormalized to 100% | The criterion is irrelevant for this candidate (e.g. a certification the role later dropped) |
 
 `SPEC-SCORE-003` — `zero` must never be the system default for any criterion. Selecting it is an explicit configuration act, recorded in the audit log.
+
+**Score range.** When any criterion is `unknown` and `unknown.show_range` is on, the engine also reports `score_range = [low, high]`: the score with every unknown criterion at 0 and at 100 (after any hard-reject ceiling). The range shows how much of the score is unverified (finding #3) without changing the score.
 
 ### 4.2 Evidence-required adjustment
 
@@ -85,7 +106,7 @@ Applied after aggregation, in this order:
 | `failure_action` | Effect on score | Effect on status |
 |---|---|---|
 | `warning_only` | None | `mandatory_status = warning`; finding shown |
-| `score_penalty` | `score = base_score × (1 − penalty_pct/100)` per failed rule, applied multiplicatively | `failed_penalty` |
+| `score_penalty` | Only when the formula has `score_penalty.enabled = true`: `score = base_score × (1 − penalty_pct/100)` per failed rule, applied multiplicatively. **Off in the default formula**: the rule is shown as a warning, because the linked criterion already scores the shortfall (finding #6) | `failed_penalty` (or `warning` when off) |
 | `hard_reject` | `score = MIN(base_score, hard_reject_ceiling)` — default ceiling **59**, i.e. the top of the `low` band | `failed_hard` |
 
 ```
@@ -107,6 +128,15 @@ band = excellent  if final_score ≥ thresholds.excellent   (default 90)
 ```
 
 Thresholds are per-requisition configurable and stored in `scoring_template_snapshot`. Changing them changes labels only — never the underlying score.
+
+### 4.6 Needs review
+
+A candidate who is not hard-rejected gets `band = needs_review` ("Cần xem xét") when either holds:
+
+- **Thin CV** (formula `thin_cv`): fewer than `min_known_criteria_pct` of the criteria, or less than `min_known_weight_pct` of the weight, have data (findings #1, #2). Its `confidence_level` is then forced to `low`.
+- **Unverifiable must-have** (formula `unknown_hard_rule = needs_review`): a `hard_reject` rule evaluates to `unknown`, for example a one-line self-claim without project, year or role (findings #8, #15).
+
+The score is **not** changed (`SPEC-SCORE-006`); `score_band` keeps the band the score alone would give, and `review_reasons` lists why. With `needs_review_ranked_after_verified` on, these candidates rank after the verified ones and before hard-rejected ones. The open questions go to the screening call sheet. Every score record also carries `known_criteria` ("x/y") and `known_weight_pct`.
 
 ## 5. Confidence Score
 
@@ -231,6 +261,7 @@ The recruiter sees: **86.45 / 100 · Strong Match · Confidence High (84) · Evi
 | Secondary sorts | Any criterion's `raw_score`, location, education, certification, mandatory status |
 | Filters | Filters narrow the ranked list; they never alter a score |
 | Failed candidates | `hard_reject` failures sort below all passing candidates regardless of score, with the failure reason visible |
+| Needs review | When the formula's `needs_review_ranked_after_verified` is on, `needs_review` candidates (§4.6) sort after verified candidates and above `hard_reject` failures, with their reasons visible. Their score is unchanged |
 | Stale scores | Sortable, but marked; a list containing stale scores shows a "recalculate all" affordance |
 
 ## 11. Prohibited scoring inputs

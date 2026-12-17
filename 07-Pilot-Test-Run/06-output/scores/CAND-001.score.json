@@ -3,9 +3,16 @@
   "requisition_id": "REQ-2026-001",
   "criteria_version": 1,
   "engine_version": "pilot-0.1",
-  "base_score": 100.0,
-  "overall_score": 100.0,
+  "formula": "amberx-default@1",
+  "base_score": 99.28,
+  "overall_score": 99.28,
+  "score_range": null,
   "band": "excellent",
+  "score_band": "excellent",
+  "needs_review": false,
+  "review_reasons": [],
+  "known_criteria": "7/7",
+  "known_weight_pct": 100,
   "mandatory_status": "passed",
   "mandatory_findings": [
     {
@@ -50,8 +57,8 @@
       "weight_pct": 30,
       "match_state": "matched",
       "provenance": "cv_explicit",
-      "raw_score": 100.0,
-      "weighted_contribution": 30.0,
+      "raw_score": 97.6,
+      "weighted_contribution": 29.28,
       "assessment": "9 năm SAP, 7 năm SAP PM/EAM; vượt cả hai ngưỡng 5 năm SAP và 3 năm EAM.",
       "evidence": [
         {
@@ -61,7 +68,9 @@
           "confidence": "high"
         }
       ],
-      "notes": []
+      "notes": [
+        "đạt = 80 + 20×mức vượt ngưỡng (0.88)"
+      ]
     },
     {
       "criterion_id": "crit_technical",

@@ -13,6 +13,8 @@ real-cvs/
 runs/
 # Per-machine settings of the amberx-screen skill (company name, signature, paths)
 amberx.local.json
+# Each user's own scoring formulas (amberx-screen `formula save`)
+amberx.local/
 
 # Office / OS temp files
 ~$*

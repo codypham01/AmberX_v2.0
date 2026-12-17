@@ -2,35 +2,49 @@
   {
     "rank": 1,
     "candidate_id": "CAND-001",
-    "overall_score": 100.0,
+    "overall_score": 99.28,
+    "score_range": null,
     "band": "excellent",
+    "known_criteria": "7/7",
     "confidence_score": 99,
     "evidence_coverage_pct": 100.0,
     "mandatory_status": "passed"
   },
   {
     "rank": 2,
-    "candidate_id": "CAND-002",
-    "overall_score": 79.0,
+    "candidate_id": "CAND-005",
+    "overall_score": 79.28,
+    "score_range": null,
     "band": "good",
+    "known_criteria": "7/7",
+    "confidence_score": 99,
+    "evidence_coverage_pct": 100.0,
+    "mandatory_status": "warning"
+  },
+  {
+    "rank": 3,
+    "candidate_id": "CAND-002",
+    "overall_score": 75.24,
+    "score_range": [
+      70.24,
+      80.24
+    ],
+    "band": "good",
+    "known_criteria": "6/7",
     "confidence_score": 89,
     "evidence_coverage_pct": 83.3,
     "mandatory_status": "warning"
   },
   {
-    "rank": 3,
-    "candidate_id": "CAND-005",
-    "overall_score": 67.39,
-    "band": "moderate",
-    "confidence_score": 99,
-    "evidence_coverage_pct": 100.0,
-    "mandatory_status": "failed_penalty"
-  },
-  {
     "rank": 4,
     "candidate_id": "CAND-004",
-    "overall_score": 65.0,
-    "band": "moderate",
+    "overall_score": 63.8,
+    "score_range": [
+      28.8,
+      98.8
+    ],
+    "band": "needs_review",
+    "known_criteria": "1/7",
     "confidence_score": 63,
     "evidence_coverage_pct": 100.0,
     "mandatory_status": "warning"
@@ -38,8 +52,10 @@
   {
     "rank": 5,
     "candidate_id": "CAND-003",
-    "overall_score": 58.55,
+    "overall_score": 59,
+    "score_range": null,
     "band": "low",
+    "known_criteria": "6/7",
     "confidence_score": 94,
     "evidence_coverage_pct": 100.0,
     "mandatory_status": "failed_hard"
