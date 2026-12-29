@@ -50,3 +50,22 @@ The data recorded in B5 feeds the 3.0 reports (region, source, funnel), so month
 | Settle the scoring formula (D1: findings #2, #3, #8, #15) | The user's decision; **do not use scores on real candidates before it is made** |
 | Legal advice (D3) | Required before using real CVs |
 | Database, dashboards, talent pool search, offers | 3.0, needs accumulated data |
+
+## 6. Improvements within 2.0 (2026-12-29)
+
+Still version 2.0. The formula, weights and locked rules are unchanged; re-running the pilot gives identical output.
+
+| Area | Before | Now |
+|---|---|---|
+| Anonymisation | Missed phone numbers in other groupings, and birth year, age, gender, marital status and addresses without a label; kept ward names | Masked with or without a label; lines that still look suspicious are reported by number for a person to check (`LOOK FIRST`) |
+| Unknown criteria | Per-criterion `exclude_and_renormalize` had no effect; a mistyped policy raised no error; mixing `zero` with `exclude` used the wrong denominator | Works; an unknown name is refused |
+| Re-scan of AI output | Logged "masked" without masking | Really masks emails, phones, links and ID numbers |
+| After the screening call | Answers never reached the assessment | `calls`: call sheet, masked notes, updates to the open criteria, score before and after, conflicts with the CV |
+| Trust in the ranking (D2) | No way to measure it | `blindtest`: compares with recruiters' blind rankings |
+| Funnel | Planned for 3.0 | `funnel`, from the decision log, no DB |
+| Report | Excel, Word, PDF | Plus one offline HTML file: search, filters, evidence per criterion, comparison, weight preview, light / dark, print, phone layout |
+| Tests | Manual | 29 automated tests in `.claude/skills/amberx-screen/tests/` |
+
+What a candidate says on the call is labelled `candidate_stated`. Where a criterion needs evidence it is capped at `evidence_inference_cap` (70 by default), and a call never overwrites what the CV settles.
+
+**Not done:** a blind test with real recruiters, NER for other people's names in a CV, legal advice (D3). **Still do not use scores on real candidates before D2 and D3 are done.**

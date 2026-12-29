@@ -11,7 +11,7 @@ Talk to the user in their language (usually Vietnamese). Works on any machine an
 
 ## Hard rules
 
-1. **Read only two kinds of candidate content:** `01-input/jd/jd.md`, and `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/candidates.csv` or `01-input/identity_vault.json`. They hold names and contacts. File names in `cv-raw/` (and inside ZIPs there) also count, so don't list that folder. If you need a count, use `status`.
+1. **Read only three things:** `01-input/jd/jd.md`, `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`, and masked call notes in `02-anonymized/calls/`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/calls/`, `01-input/candidates.csv` or `01-input/identity_vault.json`. They hold names and contacts. File names in `cv-raw/` (and inside ZIPs there) also count, so don't list that folder. If you need a count, use `status`.
 2. **Never write a score, percentage, rank, rating or hire/reject decision** into an analysis, an interview kit or a debrief. The engine rejects scores in analyses; ratings in kits and debriefs are filled in by people.
 3. **Never infer or mention protected attributes**: age, gender, ethnicity, religion, marital or family status, health, appearance, place of origin. This applies even when a CV or interview note seems to hint at them. Never propose a criterion, a job-post requirement or an interview question based on one.
 4. **Missing information is not a negative finding.** Mark it `unknown` / `missing` and add it to `why_not_items` as `validation_needed`.
@@ -40,7 +40,10 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 | `A status $RUN` | What is done, what is TODO, each candidate's latest decision |
 | `A formula show` / `accept` / `use REF` / `save FILE` / `list` | The user's scoring formula: show it in plain words, record the user's confirmation, switch to another, save a new one from the questionnaire. See [scoring/README.md](scoring/README.md) |
 | `A score $RUN [--use-active-formula]` | Validates your output, scores, ranks, writes the markdown report. Uses the formula saved in the run, or the user's confirmed formula on the first score (then saves it in the run) |
-| `A export $RUN` | CSV, Excel, Word, PDF report + screening call sheet in `07-report/` |
+| `A export $RUN` | Interactive HTML report (one offline file), CSV, Excel, Word, PDF + screening call sheet in `07-report/` |
+| `A calls $RUN [CAND-NNN …]` | Writes call sheets for the recruiter in `01-input/calls/`; masks the ones already filled in for you to read. Run it again after each call |
+| `A blindtest $RUN` | First run: a rank sheet without scores for recruiters. Once `10-blind-test/ranks-<label>.csv` files exist: compares their rankings with AmberX's |
+| `A funnel [$RUN]` | How far candidates got, by step and source, from the decision log. Without an id: all requisitions |
 | `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/hired/withdrawn> --reason "…" [--stage …] [--source …]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
 | `A kit $RUN` | Intake, interview kit and debrief templates in `08-hiring/` |
 
@@ -70,6 +73,7 @@ If the user has notes from the hiring manager, or wants to run the intake now, r
 ### 3. Prepare
 Run `prepare`. It prints one line per CV: the PII categories removed and the gate result.
 - **Blocked** CV: tell the user which categories remain (the output names categories only) and that the source file must be fixed or the name added to `candidates.csv`. Never try to fix it yourself by reading the original.
+- **LOOK FIRST** lines: the CV passed, but a line still looks like a phone number, birth date, family detail or address. Give the user the candidate id and line number and wait for them to check that `ai_cv.md` before you read it.
 - `needs_ocr`: a scan or an image and Tesseract is not installed; `doctor` prints the install command.
 - `read by OCR`: OCR text can contain misread words. Ask the user to skim that `ai_cv.md` before you assess it.
 
@@ -94,17 +98,25 @@ Run `score`. If a candidate comes back `ai_failed` or `parsed_profiles: …`, fi
 
 ### 8. Report back
 Give the user:
-- the files in `07-report/` (Excel to filter, Word/PDF for the hiring manager, the screening call sheet)
+- the files in `07-report/` (the HTML report first: search, evidence per criterion, comparison, a weight preview; Excel to filter, Word/PDF for the hiring manager, the screening call sheet)
 - the ranking table (id, score with its range, band, criteria with data "x/y", confidence, mandatory status)
 - what needs a human look: **Cần xem xét** candidates and their reasons (thin CV, a must-have not verified; their score is not cut), low confidence, hard-rejected candidates (still shown, with reasons), and the questions in the call sheet
 
 End by reminding them that the shortlist decision is theirs, and how to record it: `decide $RUN CAND-NNN shortlist --reason "…"` (a reason is required; names, contacts and protected attributes are refused). Changing weights only needs `score` and `export` again, with no re-assessment.
 
-### 9. Interviews (C2, C3)
+### 9. After the screening calls
+1. Run `calls` and tell the user where the sheets are. They fill them in during or after the call.
+2. Run `calls` again. For each candidate marked "Claude reads", read `02-anonymized/calls/CAND-NNN.md` and write `04-ai-analysis/calls/CAND-NNN.json` ([contract](references/analysis-contract.md), last section). A `blocked` sheet goes back to the user; never open the raw one.
+3. Run `score` and `export`. Tell the user what moved (before → after) and list every conflict between the CV and the call: the score stays with the CV until a person has checked.
+
+### 10. Blind test (D2)
+Before the user relies on the ranking, suggest `blindtest`: 3-5 recruiters rank the same 20-30 masked CVs without seeing scores. Report the verdict as written. With too little data it says so; do not read a trend into it.
+
+### 11. Interviews (C2, C3)
 After Gate 1, `kit` writes the interview kit; after a `shortlist` / `advance` decision it writes a debrief template for that candidate. Fill them in following [references/hiring-workflow.md](references/hiring-workflow.md). If the Hiring Interviews plugin is installed, use its skills for the same steps.
 
 ## Known limits (say so when relevant)
-- Name masking uses regex. It covers the name label, `candidates.csv` and a first-line guess, plus unaccented and reversed forms of the name. There is no NER yet (spec 06), so ask the user to skim one `ai_cv.md` per batch.
+- Masking uses regex. It covers the name (label, `candidates.csv`, first-line guess; unaccented, reversed, joined and short forms), phone numbers in any grouping, and birth, age, gender, marital and address details with or without a label. There is no NER yet (spec 06): other people's names and unusual wording can remain, so ask the user to skim one `ai_cv.md` per batch.
 - OCR quality depends on the scan. Tesseract needs its Vietnamese language data (`vie`).
 - The default formula (`amberx-default@1`) answers pilot findings #1–#8 and #15, but its numbers (neutral 50, the 80 + 20 scale, the 50% thin-CV line) are starting values, not yet checked against recruiters' own rankings (blind test D2). Say so when the user asks how far to trust the scores.
 - Email drafts and interview scheduling are not part of v2.0.

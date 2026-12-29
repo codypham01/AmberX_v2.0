@@ -8,8 +8,11 @@
   status   REQ-ID       what is done, what Claude / the recruiter still owes
   formula  show|accept|use REF|save FILE|list   the user's scoring formula (asked and confirmed on first use)
   score    REQ-ID       validate Claude's output, score, rank, write the markdown report
-  export   REQ-ID       CSV, Excel, Word, PDF report and the screening call sheet
+  export   REQ-ID       interactive HTML, CSV, Excel, Word, PDF report and the screening call sheet
   decide   REQ-ID CAND-NNN DECISION --reason "..."   record the recruiter's decision (audit log)
+  calls    REQ-ID       screening call sheets to fill in; masks the filled ones for Claude
+  blindtest REQ-ID      compare the ranking with recruiters' own blind rankings
+  funnel   [REQ-ID]     how far candidates got, one requisition or all of them
   kit      REQ-ID       intake, interview kit and debrief templates for Claude to fill in
 
 Output never contains candidate names, contacts or file names: only CAND-NNN ids
@@ -29,9 +32,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import anonymize  # noqa: E402
+import blindtest  # noqa: E402
+import calls  # noqa: E402
 import decisions  # noqa: E402
 import export  # noqa: E402
 import formula  # noqa: E402
+import funnel  # noqa: E402
 import hiring  # noqa: E402
 import ingest  # noqa: E402
 import jdcheck  # noqa: E402
@@ -114,7 +120,7 @@ def cmd_doctor(args):
              "confirmed by the user" if confirmed else "not confirmed yet: run `formula show` with the user before `score`")
     except (ValueError, OSError, json.JSONDecodeError) as e:
         line("FIX", "scoring formula", str(e))
-    else:
+    if not localcfg.PATH.exists():
         line("OPTIONAL", "amberx.local.json", "not created; defaults are used. Run `setup` to create it")
     rd = localcfg.runs_dir(cfg)
     try:
@@ -184,6 +190,10 @@ def cmd_prepare(args):
         extra = f" remaining={r['pii_remaining']}" if r["pii_remaining"] else ""
         print(f"{r['candidate_id']}: removed={r['pii_removed']} categories={r['pii_categories_detected']} "
               f"name_source={r['name_source']} gate={r['ai_processing']}{extra}")
+    for r in ok:
+        if r.get("lines_to_check"):
+            where = ", ".join(f"line {x['line']} ({x['category']})" for x in r["lines_to_check"][:6])
+            print(f"{r['candidate_id']}: LOOK FIRST - a person should check its ai_cv at {where} before Claude reads it")
     print(f"\n{len(ok)}/{len(results)} CV passed the Privacy Gate. Claude may read ONLY 02-anonymized/*.ai_cv.md.")
     if needs_ocr:
         print(f"{needs_ocr} scanned CV(s) waiting for OCR.")
@@ -230,7 +240,8 @@ def cmd_status(args):
         ana = "ok" if (d / "04-ai-analysis" / f"{cid}.json").exists() else "TODO"
         sc = "ok" if (d / "06-output" / "scores" / f"{cid}.score.json").exists() else "-"
         dc = latest.get(cid)
-        rows.append(f"{cid}: profile={prof} analysis={ana} scored={sc} decision="
+        call = {"none": "-", "sheet": "sheet", "ready": "TODO", "stale": "TODO (notes changed)", "done": "ok"}[calls.state(d, cid)]
+        rows.append(f"{cid}: profile={prof} analysis={ana} scored={sc} call={call} decision="
                     f"{dc['decision'] + '@' + dc['stage'] if dc else '-'}")
     print("\n".join(rows) if rows else "No CV prepared yet.")
 
@@ -277,7 +288,7 @@ def cmd_score(args):
     if ranking:
         cfg = json.loads((d / "03-config" / "requisition.json").read_text(encoding="utf-8"))
         print(f"\nReport: {d / '07-report' / (cfg['requisition_id'] + '_bao-cao-cham-diem.md')}")
-        print("Next: `export` for Excel / Word / PDF and the screening call sheet.")
+        print("Next: `export` for the interactive HTML, Excel, Word, PDF and the screening call sheet.")
     else:
         sys.exit(1)
 
@@ -306,6 +317,69 @@ def cmd_decide(args):
           f"Log: 06-output/decisions.jsonl")
 
 
+def cmd_calls(args):
+    d = need_run(args)
+    if not (d / "06-output" / "ranking.json").exists():
+        sys.exit("Nothing scored yet: run `score` first; the questions come from the gaps it finds.")
+    data = export.collect(d)
+    known = {c["id"]: c for c in data["cands"]}
+    bad = [c for c in args.cand if c not in known]
+    if bad:
+        sys.exit(f"Not scored in this run: {', '.join(bad)}")
+    latest = decisions.latest(d)
+    chosen = args.cand or [c for c in known if (latest.get(c) or {}).get("decision") not in ("reject", "withdrawn")][:args.top]
+    made = []
+    for cid in chosen:
+        p = calls.raw_path(d, cid)
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(calls.sheet(cid, export.questions_for(known[cid], export.L["vi"])), encoding="utf-8")
+            made.append(cid)
+    if made:
+        print(f"New call sheets in {d / '01-input' / 'calls'}: {', '.join(made)}")
+    for cid, st in calls.prepare(d):
+        if st == "empty":
+            print(f"{cid}: waiting for the recruiter's notes")
+        elif st == "ready":
+            todo = calls.state(d, cid) != "done"
+            print(f"{cid}: notes masked" + (f" - Claude reads 02-anonymized/calls/{cid}.md and writes 04-ai-analysis/calls/{cid}.json"
+                                            if todo else ", already assessed"))
+        else:
+            print(f"{cid}: {st} - remove that from the notes and run `calls` again")
+
+
+def cmd_blindtest(args):
+    d = need_run(args)
+    sheet = blindtest.make_sheet(d)
+    if not list(sheet.parent.glob("ranks-*.csv")):
+        print(f"Sheet: {sheet}")
+        print("Each recruiter reads 02-anonymized/*.ai_cv.md, fills in `rank` (1 = best) and saves a copy as")
+        print("10-blind-test/ranks-<label>.csv. Do not show them the scores or each other's ranks. Then run this again.")
+        return
+    if not (d / "06-output" / "ranking.json").exists():
+        sys.exit("Nothing scored yet: run `score` first.")
+    p, r = blindtest.write_report(d, args.req)
+    print(f"{r['verdict'].upper()}: {r['n']} CVs, {r['raters']} raters, AmberX-recruiter "
+          f"{r['amber_mean'] if r['amber_mean'] is None else round(r['amber_mean'], 2)}, recruiter-recruiter "
+          f"{r['between_mean'] if r['between_mean'] is None else round(r['between_mean'], 2)}")
+    print(f"Report: {p}")
+
+
+def cmd_funnel(args):
+    if args.req:
+        d = need_run(args)
+        text, p = funnel.report(funnel.collect([d]), args.req), d / "07-report" / f"{args.req}_funnel.md"
+    else:
+        base = Path(args.runs_dir) if args.runs_dir else localcfg.runs_dir()
+        runs = [r for r in sorted(base.glob("*")) if (r / "06-output" / "ranking.json").exists()]
+        if not runs:
+            sys.exit("No scored run yet.")
+        text, p = funnel.report(funnel.collect(runs), "tất cả vị trí"), base / "funnel-all.md"
+    p.write_text(text, encoding="utf-8")
+    print(text)
+    print(f"Written: {p}")
+
+
 def cmd_kit(args):
     d = need_run(args)
     made = hiring.run(d)
@@ -324,7 +398,7 @@ def main():
     pf = sub.add_parser("formula")
     pf.add_argument("action", choices=("show", "accept", "use", "save", "list"))
     pf.add_argument("arg", nargs="?", help="formula ref for `use` (e.g. amberx-default), JSON file for `save`")
-    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit"):
+    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit", "calls", "blindtest"):
         p = sub.add_parser(name)
         p.add_argument("req", help="requisition id, e.g. REQ-2026-002")
         if name == "prepare":
@@ -334,6 +408,9 @@ def main():
                            help="re-score this run with the user's current formula instead of the one saved in the run")
         if name == "export":
             p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
+        if name == "calls":
+            p.add_argument("cand", nargs="*", help="candidate ids (default: the first --top in the ranking, without rejected ones)")
+            p.add_argument("--top", type=int, default=10)
         if name == "decide":
             p.add_argument("cand", help="candidate id, e.g. CAND-003")
             p.add_argument("decision", choices=decisions.DECISIONS)
@@ -341,12 +418,14 @@ def main():
             p.add_argument("--stage", default="screening", choices=decisions.STAGES)
             p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
             p.add_argument("--note")
+    pn = sub.add_parser("funnel")
+    pn.add_argument("req", nargs="?", help="requisition id; leave out for all of them")
     args = ap.parse_args()
-    if hasattr(args, "req") and not args.req.replace("-", "").isalnum():
+    if getattr(args, "req", None) and not args.req.replace("-", "").isalnum():
         sys.exit("requisition id may contain letters, digits and '-' only")
     {"setup": cmd_setup, "doctor": cmd_doctor, "formula": cmd_formula, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
      "status": cmd_status, "score": cmd_score, "export": cmd_export, "decide": cmd_decide,
-     "kit": cmd_kit}[args.cmd](args)
+     "kit": cmd_kit, "calls": cmd_calls, "blindtest": cmd_blindtest, "funnel": cmd_funnel}[args.cmd](args)
 
 
 if __name__ == "__main__":

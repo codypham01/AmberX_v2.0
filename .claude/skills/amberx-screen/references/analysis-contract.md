@@ -77,3 +77,28 @@ One object keyed by candidate id (keep any `_note` key that is already there):
 - **`skills_normalized`:** only the required skills the CV shows evidence of, spelled exactly as in the criterion.
 - **`location`:** city and country only. It is already generalised in the ai_cv. Use `null` if absent.
 - **`parse_confidence`:** how cleanly the text came through. About 0.95 for md/docx/txt with clear sections, 0.85 for a text PDF, lower when the text is garbled, columns are interleaved or dates are unreadable. The ai_cv header doesn't say the source type; judge from the text.
+
+## `04-ai-analysis/calls/CAND-NNN.json` (after a screening call)
+
+From `02-anonymized/calls/CAND-NNN.md` only. Leave out any part the notes do not cover.
+
+```json
+{
+  "candidate_id": "CAND-004",
+  "criterion_updates": [
+    {"criterion_id": "crit_industry", "match_state": "matched | partially_matched | not_matched",
+     "assessment": "one sentence", "quotes": ["<verbatim from the notes>"]}
+  ],
+  "mandatory_updates": [{"rule_id": "mr_english_b2", "status": "met | not_met", "quote": "<verbatim>"}],
+  "profile_updates": {"eam_years": {"value": 4, "quote": "<verbatim>"},
+                      "skills_normalized": {"value": ["Data migration"], "quote": "<verbatim>"}},
+  "resolved_why_not": [{"index": 0, "quote": "<verbatim>"}],
+  "logistics": {"expected_salary": "<verbatim>", "notice_period": "...", "available_from": "...",
+                "motivation": "...", "other_offers": "...", "work_mode": "..."}
+}
+```
+
+- Judge an answer like a CV line: "yes, I did that" with no project, year or role stays unknown, so leave it out.
+- `resolved_why_not.index` counts from 0 in the CV analysis's `why_not_items`; use it when the answer settles that item. It then disappears from the questions.
+- The engine drops anything without a quote found in the notes. It applies an update only where the CV was `unknown` or `partially_matched`; anything else that disagrees is shown as a conflict.
+- What was said is labelled `candidate_stated` and, where the criterion has `evidence_required`, capped at `evidence_inference_cap`. `logistics` is never scored.

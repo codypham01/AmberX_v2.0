@@ -6,11 +6,13 @@ Claude NEVER returns a score; the engine computes every number (AD-1).
 Used by amberx.py (`score` command) and by the pilot wrapper in
 07-Pilot-Test-Run/05-engine/score.py. Call load(run_dir) before anything else.
 """
-import copy
 import json
 import re
 import unicodedata
 from pathlib import Path
+
+import anonymize as pii
+import calls
 
 ROOT: Path
 CFG: dict
@@ -29,6 +31,7 @@ FORBIDDEN_CRITERIA = re.compile(r"\b(age|tuổi|gender|giới tính|sex|marital|
                                 r"health|sức kho|photo|ảnh|appearance|ngoại hình|height|chiều cao|weight|cân nặng|"
                                 r"quê quán|hometown|pregnan|thai)\b", re.I)
 FAILURE_ACTIONS = {"hard_reject", "score_penalty", "warning_only"}
+UNKNOWN_POLICIES = {"neutral_partial": None, "zero": "zero", "exclude_and_renormalize": "exclude"}
 YEARS_SOURCES = {"dates", "summary_statement_only", "none"}
 
 
@@ -71,6 +74,9 @@ def check_config(require_approval: bool = True) -> list:
     for c in crits:
         if c.get("metric_type") not in METRIC_TYPES:
             errs.append(f"{c.get('criterion_id')}: metric_type lạ '{c.get('metric_type')}'")
+        if (c.get("unknown_score_policy") or "neutral_partial") not in UNKNOWN_POLICIES:
+            errs.append(f"{c.get('criterion_id')}: unknown_score_policy lạ '{c.get('unknown_score_policy')}', "
+                        f"cần một trong {sorted(UNKNOWN_POLICIES)}")
         if FORBIDDEN_CRITERIA.search(f"{c.get('name', '')} {c.get('criterion_id', '')}"):
             errs.append(f"{c.get('criterion_id')}: tiêu chí dựa trên thuộc tính được bảo vệ (SEP-2), không được phép")
     for r in CFG.get("mandatory_rules") or []:
@@ -109,11 +115,17 @@ ALLOWED_TOP = {"candidate_id", "criterion_assessments", "mandatory_findings", "s
 FORBIDDEN_TOP = {"overall_score", "percentage", "rank", "decision"}
 STATES = {"matched", "partially_matched", "not_matched", "unknown"}
 PROVS = {"cv_explicit", "ai_inferred", "missing"}
+CAPPED = {"ai_inferred": "chỉ có suy luận AI", "candidate_stated": "ứng viên tự nói khi gọi, chưa có chứng cứ"}
 GROUNDING_FAIL_SHARE = 0.5
 CONF_W = {"completeness": 0.30, "parse": 0.25, "evidence": 0.30, "consistency": 0.15}
 
-PII_RX = [re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), re.compile(r"https?://\S+"),
-          re.compile(r"(?:\+84|0)[\s.]?\d{2,3}(?:[\s.]?\d{3}){2}")]
+def mask_strings(x, counter: list):
+    """Every string in Claude's output with emails, phones, links and ID numbers masked (V3)."""
+    if isinstance(x, dict):
+        return {k: mask_strings(v, counter) for k, v in x.items()}
+    if isinstance(x, list):
+        return [mask_strings(v, counter) for v in x]
+    return pii.mask_contacts(x, lambda cat, n=1: counter.append(cat)) if isinstance(x, str) else x
 
 
 def norm(s: str) -> str:
@@ -141,13 +153,13 @@ def validate(analysis: dict, ai_cv: str):
     if analysis.get("candidate_id") is not None and not str(analysis["candidate_id"]).startswith("CAND-"):
         return None, ["V2 schema_failed: candidate_id không phải mã ẩn danh CAND-…"]
     text = json.dumps(analysis, ensure_ascii=False)
-    hits = sum(len(rx.findall(text)) for rx in PII_RX)
-    low = text.lower()
-    if any(n.lower() in low for n in VAULT_NAMES):
+    masked: list = []
+    a2 = mask_strings(analysis, masked)
+    hits = len(masked)
+    if any(pii.name_regex(n).search(text) for n in VAULT_NAMES):
         return None, ["V3 pii_detected: output AI chứa tên thật của ứng viên, không lưu"]
     log.append("V3 quét lại PII trong output: sạch" if not hits else f"V3 quét lại PII: phát hiện {hits} chỗ, đã che")
 
-    a2 = copy.deepcopy(analysis)
     cv_n = norm(ai_cv)
     total = stripped = 0
     for a in a2["criterion_assessments"]:
@@ -168,6 +180,23 @@ def validate(analysis: dict, ai_cv: str):
         return None, log + [f"V4 grounding_failed: {stripped}/{total} trích dẫn không có trong CV"]
     log.append(f"V4 grounding: {total - stripped}/{total} trích dẫn khớp CV")
     return a2, log
+
+
+def merge_call(cid: str, analysis: dict, prof: dict, log: list):
+    """(analysis, profile, call record) with the screening call merged in, or None if there is no call."""
+    ap, np = calls.analysis_path(ROOT, cid), calls.masked_path(ROOT, cid)
+    if not ap.exists():
+        return None
+    if not np.exists():
+        raise ValueError("chưa có bản ghi chú đã ẩn danh; chạy `calls`")
+    masked: list = []
+    call = mask_strings(json.loads(ap.read_text(encoding="utf-8")), masked)
+    if any(pii.name_regex(n).search(json.dumps(call, ensure_ascii=False)) for n in VAULT_NAMES):
+        raise ValueError("output AI chứa tên thật của ứng viên")
+    a2, p2, rec, clog = calls.merge(analysis, prof, call, np.read_text(encoding="utf-8"), norm)
+    log.extend(clog)
+    log.append(f"Cuộc gọi: cập nhật {len(rec['applied'])} mục, {len(rec['conflicts'])} chỗ mâu thuẫn với CV")
+    return a2, p2, rec
 
 
 # ---------------------------------------------------------------- scoring (03 §4)
@@ -197,8 +226,8 @@ def excess_ratio(crit, prof):
 
 
 def unknown_policy(crit):
-    # an explicit per-criterion "zero" in requisition.json wins; otherwise the formula decides
-    return "zero" if crit.get("unknown_score_policy") == "zero" else FORMULA["unknown"]["policy"]
+    # an explicit per-criterion policy in requisition.json wins; "neutral_partial" leaves it to the formula
+    return UNKNOWN_POLICIES.get(crit.get("unknown_score_policy") or "neutral_partial") or FORMULA["unknown"]["policy"]
 
 
 def raw_score(crit, a, prof):
@@ -227,9 +256,9 @@ def raw_score(crit, a, prof):
         r, why = partial_ratio(crit, prof)
         raw = round(p["min"] + (p["max"] - p["min"]) * r, 2)
         notes.append(f"đạt một phần = {p['min']:g} + {p['max'] - p['min']:g}×tỉ lệ ({why})")
-    if crit["evidence_required"] and a["provenance"] == "ai_inferred" and raw > CFG["evidence_inference_cap"]:
+    if crit["evidence_required"] and a["provenance"] in CAPPED and raw > CFG["evidence_inference_cap"]:
         raw = float(CFG["evidence_inference_cap"])
-        notes.append(f"chỉ có suy luận AI → giới hạn {CFG['evidence_inference_cap']}")
+        notes.append(f"{CAPPED[a['provenance']]} → giới hạn {CFG['evidence_inference_cap']}")
     return raw, notes
 
 
@@ -271,7 +300,8 @@ def compute(cand_id, analysis, prof, thresholds=None):
     excluded = {c["criterion_id"] for c in crits
                 if by_id[c["criterion_id"]]["match_state"] == "unknown" and unknown_policy(c) == "exclude"}
     known_w = sum(c["weight_pct"] for c in crits if by_id[c["criterion_id"]]["match_state"] != "unknown")
-    denom = known_w if excluded else 100  # "exclude" re-normalises over the criteria that have data
+    # "exclude" re-normalises over the criteria that stay in; one set to "zero" stays in and counts 0
+    denom = 100 - sum(c["weight_pct"] for c in crits if c["criterion_id"] in excluded)
     items, base, lo, hi = [], 0.0, 0.0, 0.0
     for c in crits:
         a = by_id[c["criterion_id"]]
@@ -376,7 +406,8 @@ def check_invariants(score, analysis, prof):
 BAND_VI = {"excellent": "Xuất sắc", "strong": "Mạnh", "good": "Tốt", "moderate": "Trung bình", "low": "Thấp",
            "needs_review": "Cần xem xét"}
 LEVEL_VI = {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}
-PROV_VI = {"cv_explicit": "📄 Có trong CV", "ai_inferred": "🤖 AI suy luận", "missing": "∅ Không có thông tin"}
+PROV_VI = {"cv_explicit": "📄 Có trong CV", "ai_inferred": "🤖 AI suy luận", "missing": "∅ Không có thông tin",
+           "candidate_stated": "📞 Ứng viên nói khi gọi"}
 STATE_VI = {"matched": "✅ Đạt", "partially_matched": "◐ Đạt một phần", "not_matched": "❌ Không đạt", "unknown": "❔ Chưa rõ"}
 MSTAT_VI = {"passed": "Đạt", "warning": "⚠ Cảnh báo", "failed_penalty": "✕ Không đạt (trừ điểm)", "failed_hard": "⛔ Không đạt (loại cứng)"}
 RULE_ST_VI = {"met": "Đạt", "not_met": "Không đạt", "unknown": "Chưa rõ"}
@@ -476,6 +507,16 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
         if r["confidence_reasons"]:
             w("")
             w("Lý do độ tin cậy chưa cao: " + "; ".join(r["confidence_reasons"]) + ".")
+        if r.get("call"):
+            b = r["before_call"]
+            w("")
+            w(f"**Sau cuộc gọi sàng lọc:** {fmt_score(b)} → {fmt_score(r)}, tiêu chí có dữ liệu {b['known_criteria']} → {r['known_criteria']}.")
+            for x in r["call"]["conflicts"]:
+                w(f"- ⚠️ Cuộc gọi khác với CV ở {x.get('criterion_id') or x.get('rule_id') or x.get('field')}: "
+                  f"CV là {x['cv_state']}, ứng viên nói {x['call_state']} (\"{x['quote']}\"). Điểm giữ theo CV; cần người kiểm tra.")
+            for key, label in calls.LOGISTICS:
+                if key in r["call"]["logistics"]:
+                    w(f"- {label} (không tính điểm): {r['call']['logistics'][key]}")
         if r["base_score"] != r["overall_score"]:
             w("")
             w(f"Điểm trước khi áp dụng luật bắt buộc: {fmt(r['base_score'])} → điểm cuối: {fmt(r['overall_score'])}.")
@@ -594,8 +635,20 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
             problems.append(f"{cid}: ai_failed: {log[-1]}")
             continue
         prof = PROFILES[cid]
+        before, call_rec = None, None
+        try:
+            merged = merge_call(cid, analysis, prof, log)
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            problems.append(f"{cid}: cuộc gọi không dùng được, chấm theo CV: {e}")
+            merged = None
+        if merged:
+            before = compute(cid, analysis, prof)
+            analysis, prof, call_rec = merged
         score = compute(cid, analysis, prof)
         inv_logs[cid] = check_invariants(score, analysis, prof)
+        if call_rec:
+            score["before_call"] = {k: before[k] for k in ("overall_score", "score_range", "band", "known_criteria")}
+            score["call"] = call_rec
         (OUT_SCORES / f"{cid}.score.json").write_text(json.dumps(score, ensure_ascii=False, indent=2), encoding="utf-8")
         score["_analysis"] = analysis
         results[cid] = score

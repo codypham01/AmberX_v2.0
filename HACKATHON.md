@@ -28,14 +28,12 @@ Mẫu: `- [nhãn] (ngày, nguồn, xN) Điều sai → cách đúng.` Nguồn l�
 - [chung] (2026-12-13, user, x1) Người dùng viết tắt tiếng Việt: "cb" = chuẩn bị, "marking" = chấm điểm (không phải marketing).
 - [chung] (2026-12-13, run, x1) Chat mở trong worktree hoặc từ `main` trên GitHub có thể là bản cũ. Không thấy `.claude/skills/amberx-screen` thì đang ở sai bản: dùng folder chính `AmberX_v2.0`.
 - [setup] (2026-12-13, run, x1) Máy này thiếu Tesseract (không đọc được CV scan, ảnh) và reportlab (không xuất được PDF). Chạy `doctor` để kiểm tra lại trước khi nhận CV scan.
-- [prepare] (2026-12-13, run, x1) Privacy Gate báo `approved` vẫn có thể sót SĐT (0912 34 56 78), "Sinh năm 1990", "Nam, 34 tuổi", "Đã kết hôn", địa chỉ không có dấu ":". Sau `prepare`, trước khi đọc ai_cv, chạy lệnh ở dòng dưới. File nào hiện ra thì KHÔNG đọc, báo người dùng sửa CV gốc.
-- [prepare] (2026-12-13, run, x1) Lệnh kiểm tra sót (Git Bash, chỉ in tên file, chạy trong folder run): `LC_ALL=C.UTF-8 grep -liE "(\+84|\b0|\(0)[0-9 ().-]{8,13}[0-9]|sinh năm|ngày sinh:? *[0-9]|[0-9]{2} *tuổi|giới tính:? *(nam|nữ)|kết hôn|độc thân|địa chỉ:? +[^ []" 02-anonymized/*.ai_cv.md`
 - [prepare] (2026-12-10, run, x1) CV không có nhãn "Họ tên:" dễ đoán sai tên. Nhờ người dùng thêm `candidates.csv` (file,full_name) ngay từ đầu để khỏi chạy lại.
-- [jd] (2026-12-13, run, x1) Không dùng `unknown_score_policy: exclude_and_renormalize`: code đang cho 0 điểm thay vì bỏ qua tiêu chí. Gõ sai tên policy cũng ra 0 mà không báo lỗi. Chỉ dùng `neutral_partial`.
 - [jd] (2026-12-10, run, x1) `score_penalty` trừ cố định dù chỉ thiếu 0,6 năm. Ngưỡng mềm thì đề xuất `warning_only` ở Gate 1.
 - [assess] (2026-12-10, run, x1) Tự khai một câu ("đã làm S/4HANA") không có dự án, năm, vai trò → ghi `unknown`, không ghi `met`.
 - [score] (2026-12-10, run, x1) CV gần trống vẫn được 65–68 điểm và có thể xếp trên người đúng chuyên môn. Khi báo kết quả, luôn nêu "x/y tiêu chí có dữ liệu" cạnh điểm.
 - [dev] (2026-12-13, run, x1) Kiểm tra sau khi sửa engine: chạy lại `07-Pilot-Test-Run` trên bản sao, `git status` phải sạch (kết quả giống hệt). Đừng chạy thẳng trong repo.
+- [dev] (2026-12-29, run, x1) Sửa skill xong thì chạy thêm `python -m unittest discover -s tests` trong `.claude/skills/amberx-screen` (khoảng 10 giây). Gặp dạng thông tin lọt mới thì thêm vào `tests/test_privacy.py` trước, rồi mới sửa regex.
 - [dev] (2026-12-13, user, x1) Giai đoạn này dùng folder + skill, chưa làm MCP. Xét lại khi: ẩn danh đã sửa và công thức đã chốt, quy trình ổn định, có TA khác muốn dùng.
 - [dev] (2026-12-13, user, x1) Cập nhật khảo sát `07` lên bản 29 câu: người dùng để sau, chưa làm khi chưa được nhắc.
 
@@ -43,5 +41,4 @@ Mẫu: `- [nhãn] (ngày, nguồn, xN) Điều sai → cách đúng.` Nguồn l�
 
 Claude chỉ ghi đề xuất, người dùng quyết định.
 
-- Sửa code: bổ sung các dạng sót ở bài học [prepare] vào `anonymize.py`; làm đúng `exclude_and_renormalize` và báo lỗi khi policy lạ trong `score.py`.
 - Chốt công thức chấm điểm: mục #2, #3, #8, #15 trong `07-Pilot-Test-Run/07-report/REQ-2026-001_phat-hien-sau-chay-thu.md`.

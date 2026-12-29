@@ -4,6 +4,7 @@ Reads only engine outputs (06-output/, 04-ai-analysis/, 03-config/, privacy repo
 and the decision log. Never reads the identity vault, so every file carries CAND ids,
 never names. Writes to 07-report/:
 
+  <REQ>_report.html               always: interactive report, one offline file (see dashboard.py)
   <REQ>_ranking.csv               always (UTF-8 with BOM so Excel shows Vietnamese)
   <REQ>_ranking.xlsx              if openpyxl is installed: ranking, breakdown,
                                   screening questions and decisions, with filters
@@ -23,6 +24,7 @@ import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+import dashboard
 import decisions as dec
 
 L = {
@@ -85,12 +87,15 @@ def collect(run: Path) -> dict:
         if rep.get("ai_processing") != "approved":
             blocked.append(rep["candidate_id"])
     return {"cfg": cfg, "cands": cands, "blocked": blocked, "decisions": dec.latest(run),
-            "log": dec.read_all(run)}
+            "log": dec.read_all(run), "run": run}
 
 
 def questions_for(c: dict, t: dict) -> list[str]:
     qs, seen = [], set()
-    for w in c["analysis"].get("why_not_items") or []:
+    done = set((c["score"].get("call") or {}).get("resolved_why_not") or [])  # answered on the screening call
+    for i, w in enumerate(c["analysis"].get("why_not_items") or []):
+        if i in done:
+            continue
         lead = t["verify"] if w.get("type") == "validation_needed" else t["clarify"]
         qs.append(f"{lead}: {w.get('text', '').strip()}")
     for m in c["score"].get("mandatory_findings") or []:
@@ -331,4 +336,6 @@ def run(run_dir: Path, lang: str = "vi") -> dict:
         made.append(f"{req}_report.pdf")
     write_call_sheet(data, out_dir / f"{req}_screening-call-sheet.md", t)
     made.append(f"{req}_screening-call-sheet.md")
+    dashboard.write(data, out_dir / f"{req}_report.html", lang, questions_for)
+    made.insert(0, f"{req}_report.html")
     return {"dir": out_dir, "made": made, "skipped": skipped}

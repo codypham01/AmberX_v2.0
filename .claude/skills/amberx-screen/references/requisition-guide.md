@@ -13,7 +13,9 @@ Worked example: `07-Pilot-Test-Run/03-config/requisition.json`. Full rules: `02-
 | `weight_pct` | Integers. **All weights must sum to 100.** Put most of the weight on what the JD says is required |
 | `expected_value` | See below |
 | `evidence_required` | `true` when the JD needs proof (experience, skills, certifications). With `true`, a criterion backed only by inference is capped at `evidence_inference_cap` |
-| `unknown_score_policy` | Leave `neutral_partial`: the user's scoring formula decides how unknown criteria count. Set `zero` only if the recruiter wants this one criterion to count 0 when unknown, whatever the formula says |
+| `unknown_score_policy` | Leave `neutral_partial`: the user's scoring formula decides how unknown criteria count. To override it for one criterion: `zero` (counts 0) or `exclude_and_renormalize` (left out, the rest re-weighted). Any other value is refused |
+
+**Propose the weights yourself.** The recruiters surveyed ([08 §3.3](../../../../05-Product-Strategy/08-ta-survey-results.md), n = 4) keep criteria lists but never weights, so don't ask them to invent any. Start from what they rated: relevant experience and technical skills highest, then language and same industry, then location, with education and certificates lowest. Adjust to what this JD stresses, say why in one line, and let the recruiter correct it at Gate 1.
 
 `expected_value` per metric type. The engine computes `partially_matched` from the first two; for the others you decide the state from the evidence:
 

@@ -1,0 +1,76 @@
+"""AmberX interactive report: one HTML file that opens offline in any browser.
+
+Data comes from the same collected results as the other exports, so it carries CAND ids, never
+names. The page loads nothing from the network (its CSP forbids it) and sends nothing. Text from
+CVs and from Claude is inserted as text, never as HTML.
+
+The weight sliders only preview: they re-add the raw scores the engine already produced, in the
+page, and save nothing. Changing the real weights still goes through Gate 1 and `score`.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import calls
+import funnel
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report.html"
+
+
+def payload(data: dict, lang: str, questions_for, labels: dict) -> dict:
+    cfg = data["cfg"]
+    fp = data["run"] / "03-config" / "formula.json"
+    formula = json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {}
+    policy = (formula.get("unknown") or {}).get("policy")
+    by_crit = {c["criterion_id"]: c for c in cfg["criteria"]}
+
+    def excluded(b):
+        own = by_crit[b["criterion_id"]].get("unknown_score_policy")
+        return b["match_state"] == "unknown" and (own == "exclude_and_renormalize" or policy == "exclude" and own != "zero")
+
+    penalties = {r["mandatory_rule_id"]: r.get("penalty_pct") or 0 for r in cfg.get("mandatory_rules") or []}
+    cands = []
+    for c in data["cands"]:
+        s, a, d = c["score"], c["analysis"], data["decisions"].get(c["id"]) or {}
+        factor = 1.0
+        for f in s["mandatory_findings"]:
+            if f["outcome"] == "failed_penalty":
+                factor *= 1 - penalties.get(f["rule_id"], 0) / 100
+        call = s.get("call") or {}
+        cands.append({
+            "id": c["id"], "rank": c["rank"], "score": s["overall_score"], "range": s.get("score_range"), "band": s["band"],
+            "confidence": s["confidence_level"], "known": s.get("known_criteria"), "coverage": s["evidence_coverage_pct"],
+            "confScore": s["confidence_score"], "review": s.get("review_reasons") or [], "needsReview": bool(s.get("needs_review")),
+            "mandatory": s["mandatory_status"], "factor": factor,
+            "rules": [{"text": f["description"], "status": f["status"], "outcome": f["outcome"], "note": f.get("note") or ""}
+                      for f in s["mandatory_findings"]],
+            "items": [{"id": b["criterion_id"], "raw": b["raw_score"], "state": b["match_state"], "prov": b["provenance"],
+                       "text": b["assessment"], "excluded": excluded(b),
+                       "quotes": [{"q": e["quote"], "at": e.get("location_hint") or ""} for e in b["evidence"]]}
+                      for b in s["breakdown"]],
+            "strengths": [x["text"] if isinstance(x, dict) else str(x) for x in a.get("strengths") or []],
+            "concerns": [w["text"] for w in a.get("why_not_items") or [] if w.get("type") == "confirmed_concern"],
+            "questions": questions_for(c, labels),
+            "before": s.get("before_call"), "conflicts": call.get("conflicts") or [],
+            "logistics": [[label, call["logistics"][k]] for k, label in calls.LOGISTICS if k in (call.get("logistics") or {})],
+            "decision": {k: d.get(k) for k in ("decision", "stage", "reason")} if d else None,
+        })
+    return {
+        "lang": lang, "req": cfg["requisition_id"], "title": cfg.get("job_title", ""), "date": dt.date.today().isoformat(),
+        "formula": f"{formula.get('label', '')} ({formula.get('formula_id', '?')}@{formula.get('version', '?')})" if formula else "",
+        "note": (cfg.get("report_note") or "").lstrip("> ").replace("**", ""),
+        "bands": cfg["band_thresholds"], "ceiling": cfg["hard_reject_ceiling"],
+        "reviewLast": bool(formula.get("needs_review_ranked_after_verified")),
+        "criteria": [{"id": c["criterion_id"], "name": c["name"], "weight": c["weight_pct"]} for c in cfg["criteria"]],
+        "blocked": data["blocked"], "cands": cands,
+        "funnel": [[funnel.VI[s] if lang == "vi" else funnel.EN[s], n] for s, n in funnel.collect([data["run"]])["steps"]],
+    }
+
+
+def write(data: dict, path: Path, lang: str, questions_for):
+    import export  # local import: export imports this module
+    p = payload(data, lang, questions_for, export.L[lang if lang in export.L else "vi"])
+    blob = json.dumps(p, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    path.write_text(TEMPLATE.read_text(encoding="utf-8").replace("__AMBERX_DATA__", blob, 1), encoding="utf-8")

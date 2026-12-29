@@ -50,3 +50,22 @@ Dữ liệu ghi trong B5 là đầu vào cho báo cáo 3.0 (vùng, nguồn, funn
 | Chốt công thức điểm (D1: phát hiện #2, #3, #8, #15) | Việc của người dùng; **không dùng điểm với ứng viên thật trước khi chốt** |
 | Hỏi luật sư (D3) | Bắt buộc trước khi dùng CV thật |
 | DB, dashboard, tìm lại ứng viên, offer | 3.0, cần dữ liệu tích luỹ |
+
+## 6. Nâng cấp trong 2.0 (2026-12-29)
+
+Vẫn là phiên bản 2.0. Công thức, trọng số và các luật khoá cứng không đổi; pilot chạy lại cho kết quả giống hệt.
+
+| Việc | Trước | Nay |
+|---|---|---|
+| Ẩn danh | Sót SĐT viết nhóm khác, năm sinh, tuổi, giới tính, hôn nhân, địa chỉ khi không có nhãn; giữ lại tên phường | Che cả khi không có nhãn; dòng còn đáng ngờ được báo số dòng để người xem trước (`LOOK FIRST`) |
+| Tiêu chí chưa rõ | `exclude_and_renormalize` ở từng tiêu chí không có tác dụng; gõ sai tên không báo lỗi; trộn `zero` với `exclude` bị sai mẫu số | Chạy đúng; tên lạ bị từ chối |
+| Quét lại output AI | Báo "đã che" nhưng thực tế không che | Che thật email, SĐT, link, số giấy tờ |
+| Sau cuộc gọi sàng lọc | Câu trả lời không quay lại hồ sơ | `calls`: phiếu gọi, ẩn danh ghi chú, cập nhật tiêu chí còn thiếu, hiện điểm trước và sau, báo chỗ khác với CV |
+| Độ tin cậy của thứ hạng (D2) | Chưa có cách đo | `blindtest`: so với xếp hạng mù của recruiter |
+| Phễu tuyển dụng | Chờ 3.0 | `funnel`, tính từ log quyết định, không cần DB |
+| Báo cáo | Excel, Word, PDF | Thêm một file HTML mở offline: tìm, lọc, bằng chứng từng tiêu chí, so sánh, thử trọng số, sáng / tối, in, xem trên điện thoại |
+| Kiểm thử | Làm tay | 29 test tự động trong `.claude/skills/amberx-screen/tests/` |
+
+Lời ứng viên nói khi gọi mang nhãn `candidate_stated`. Tiêu chí cần chứng cứ thì bị giới hạn ở `evidence_inference_cap` (mặc định 70), và cuộc gọi không ghi đè điều CV đã nói rõ.
+
+**Chưa làm:** chạy với recruiter thật (thử mù), NER cho tên người khác trong CV, ý kiến luật sư (D3). **Vẫn chưa dùng điểm với ứng viên thật trước khi xong D2 và D3.**
