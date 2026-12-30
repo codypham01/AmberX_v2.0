@@ -56,6 +56,29 @@ Checks the engine runs, so get them right the first time:
 - **States without evidence:** a state other than `unknown` must have at least one quote, or the engine downgrades it to `unknown`.
 - **Names:** never put a real name in the analysis. Only the `CAND-` id. The engine rejects outputs that contain a vault name.
 
+### `depth`: how strong the evidence is
+
+Add `depth` to every `experience` and `technical_skills` entry that is `matched` or `partially_matched`. One item per required skill (the exact string) or per kind of experience (`sap_years`, `eam_years`). It is a label with a quote, never a number; the formula decides what a label is worth.
+
+```json
+"depth": [{"item": "SAP S/4HANA", "level": "owned", "quote": "<verbatim>", "last_used": 2025}]
+```
+
+| `level` | Use it when the quote shows |
+|---|---|
+| `mentioned` | the name only, a skills list, or a total the person states ("8 years of SAP") |
+| `dated` | work on a named project or job, with a period, but not what this person was in charge of ("took part in the upgrade") |
+| `owned` | what this person was in charge of or did themselves ("led", "in charge of maintenance plans") |
+| `proven` | the same, plus scale or a result that can be checked ("owned the migration of 40,000 records") |
+| `none` | the CV says they have not done it |
+
+- Take the lower level when in doubt. A senior job title alone is not `owned`. Big or famous employers do not raise a level.
+- Leave out a skill the CV does not mention; the engine treats it as not known.
+- `last_used`: the last year the CV shows it in use, this year if the job is current, `null` if undated. It is shown to the recruiter and never scored.
+- In a call analysis, the same `depth` list may go in a `criterion_updates` entry, with quotes from the notes.
+
+Formulas without an evidence block (such as `amberx-default`) ignore `depth`; `amberx-evidence` refuses an analysis without it.
+
 ## `02-anonymized/parsed_profiles.json`
 
 One object keyed by candidate id (keep any `_note` key that is already there):

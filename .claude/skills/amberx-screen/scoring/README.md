@@ -5,6 +5,7 @@ Thư mục này giữ các công thức chấm điểm có sẵn của AmberX. M
 | File | Là gì |
 |---|---|
 | `default.json` | Công thức mặc định (`amberx-default`). Dựa trên phát hiện pilot #1–#8, #15 và khảo sát TA ([05-Product-Strategy/08](../../../../05-Product-Strategy/08-ta-survey-results.md)) |
+| `amberx-evidence.json` | **Bản nháp** (`amberx-evidence`): chấm theo độ mạnh của bằng chứng, tách địa điểm khỏi điểm, xếp nhóm gọi. Chưa kiểm chứng với recruiter; thử bằng `A trial $RUN amberx-evidence`, không tự đặt làm công thức đang dùng |
 | `spec03-v1.json` | Công thức cũ trước 2026-12-17. Chỉ để so sánh và chạy lại pilot; không đề xuất cho người dùng |
 | `questionnaire.md` | Bộ câu hỏi khai thác công thức người dùng muốn, viết cho Claude (mỗi câu trả lời ghi vào tham số nào) |
 | `phieu-cau-hoi-recruiter.md` | Cùng bộ câu hỏi, bản dành cho recruiter: chỉ có câu hỏi và ô đánh dấu, để gửi hoặc in ra cho họ tự điền |
@@ -48,6 +49,14 @@ Người dùng **không đổi được**, nhưng vẫn phải được đọc v
 | `score_penalty.enabled` | `false` | Cho phép luật kiểu trừ điểm (`score_penalty`) | `true` / `false`. Khi `false`, luật trừ điểm chỉ còn là cảnh báo |
 | `needs_review_ranked_after_verified` | `true` | Ứng viên "Cần xem xét" xếp sau người đã đủ thông tin | `true` / `false` |
 
+Ba khối không bắt buộc. Công thức không có khối nào thì chấm như trước; đã có thì phải đủ các trường:
+
+| Tham số | Trong `amberx-evidence` | Ý nghĩa |
+|---|---|---|
+| `evidence.mentioned`, `.dated`, `.owned`, `.proven` | 50, 70, 85, 100 | Điểm cho từng mức bằng chứng của mỗi kỹ năng và mỗi loại kinh nghiệm yêu cầu, tăng dần. Mức do Claude ghi kèm trích dẫn ([analysis-contract.md](../references/analysis-contract.md)). Có khối này thì không còn thưởng theo số năm |
+| `logistics_separate` | `true` | Địa điểm không tính vào điểm, hiện thành cờ "Hỏi trước"; trọng số còn lại chia lại cho đủ 100 |
+| `groups.call_first_min`, `groups.backup_min` | 70, 50 | Xếp nhóm Gọi trước / Gọi để hỏi rõ / Dự phòng / Chưa phù hợp. Không ai bị loại khỏi báo cáo |
+
 Ngưỡng band (Xuất sắc, Mạnh, Tốt, Trung bình), trọng số và luật bắt buộc vẫn đặt theo từng vị trí trong `requisition.json` ở Gate 1, không nằm trong công thức.
 
 ### "Cần xem xét" nghĩa là gì
@@ -57,7 +66,7 @@ Ngưỡng band (Xuất sắc, Mạnh, Tốt, Trung bình), trọng số và lu�
 ## Định dạng file công thức người dùng
 
 Giống `default.json`, với:
-- `formula_id`: chữ thường, số và `-`, không trùng `amberx-default` hay `spec03-v1`. Không đặt tên thật của người dùng vào; dùng nhãn như `my-formula`.
+- `formula_id`: chữ thường, số và `-`, không trùng `amberx-default`, `amberx-evidence` hay `spec03-v1`. Không đặt tên thật của người dùng vào; dùng nhãn như `my-formula`.
 - `version`: `formula save` tự tăng; không cần điền.
 - `based_on`: `amberx-default@1` nếu sửa từ mặc định.
 - Không thêm trường nào ngoài bảng tham số trên. `formula save` từ chối trường lạ.

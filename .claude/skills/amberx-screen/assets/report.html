@@ -66,7 +66,7 @@ const T = VI ? {
   title:"Báo cáo sàng lọc", theme:"Sáng / tối", print:"In", search:"Tìm CAND-…", all:"Tất cả", sim:"Thử trọng số", cmp:"So sánh", back:"Quay lại",
   legend:"Thanh đậm là điểm đã chắc. Khi còn tiêu chí chưa rõ, vạch đứng là điểm hiện tại và phần nhạt là khoảng điểm có thể tới sau khi hỏi thêm.",
   data:"tiêu chí có dữ liệu", conf:"Tin cậy", range:"khoảng", none:"Không có ứng viên nào khớp bộ lọc.", blocked:"Chưa chấm, cần sửa CV gốc vì còn thông tin cá nhân",
-  review:"Cần người xem", crit:"Vì sao có điểm này", rules:"Yêu cầu bắt buộc", strong:"Điểm mạnh", concern:"Lo ngại có bằng chứng", ask:"Câu hỏi khi gọi",
+  review:"Cần người xem", askFirst:"Hỏi trước", notScored:"không tính vào điểm", crit:"Vì sao có điểm này", rules:"Yêu cầu bắt buộc", strong:"Điểm mạnh", concern:"Lo ngại có bằng chứng", ask:"Câu hỏi khi gọi",
   copy:"Chép câu hỏi", copied:"Đã chép", call:"Từ cuộc gọi sàng lọc", conflict:"Khác với CV, cần kiểm tra", said:"ứng viên nói", cv:"CV", weight:"trọng số",
   decision:"Quyết định của recruiter", nodec:"Chưa có quyết định. Máy không tự loại ai.", noquote:"Chưa có thông tin trong CV. Đây không phải điểm trừ, hãy hỏi khi gọi.",
   simNote:"Chỉ để xem thử, không lưu. Muốn đổi thật, hãy duyệt lại tiêu chí rồi chấm lại.", reset:"Về trọng số đã duyệt", simOn:"Đang xem thử trọng số", moved:"hạng gốc"
@@ -74,7 +74,7 @@ const T = VI ? {
   title:"Screening report", theme:"Light / dark", print:"Print", search:"Find CAND-…", all:"All", sim:"Try weights", cmp:"Compare", back:"Back",
   legend:"The solid bar is the settled score. While some criteria are unknown, the tick is the current score and the pale part is where it could land after asking.",
   data:"criteria with data", conf:"Confidence", range:"range", none:"No candidate matches the filter.", blocked:"Not scored: the source CV still holds personal details",
-  review:"Needs a person", crit:"Why this score", rules:"Mandatory requirements", strong:"Strengths", concern:"Concerns with evidence", ask:"Questions for the call",
+  review:"Needs a person", askFirst:"Ask first", notScored:"not part of the score", crit:"Why this score", rules:"Mandatory requirements", strong:"Strengths", concern:"Concerns with evidence", ask:"Questions for the call",
   copy:"Copy questions", copied:"Copied", call:"From the screening call", conflict:"Differs from the CV, check", said:"candidate said", cv:"CV", weight:"weight",
   decision:"Recruiter's decision", nodec:"No decision yet. The machine rejects no one.", noquote:"The CV does not say. This is not a negative; ask on the call.",
   simNote:"A preview only, nothing is saved. To change it for real, approve the criteria again and re-score.", reset:"Back to approved weights", simOn:"Previewing weights", moved:"original rank"
@@ -96,6 +96,11 @@ const crit = Object.fromEntries(D.criteria.map(c => [c.id, c]));
 const weights = Object.fromEntries(D.criteria.map(c => [c.id, c.weight]));
 let band = "", sel = D.cands.length ? D.cands[0].id : null, picked = new Set(), comparing = false;
 const simulated = () => D.criteria.some(c => weights[c.id] !== c.weight);
+const ORDER = ["call_first", "call_clarify", "backup", "not_fit"], WARN = ["needs_review", "call_clarify"];
+// Same rule as score.py group_of().
+const groupOf = (c, s) => c.mandatory === "failed_hard" ? "not_fit" : c.needsReview || s >= D.groups.call_first_min && c.open ? "call_clarify"
+  : s >= D.groups.call_first_min ? "call_first" : s >= D.groups.backup_min ? "backup" : "not_fit";
+const chip = b => el("span", {className: "chip " + (WARN.includes(b) ? "warn" : b === "call_first" ? "good" : "")}, T.B[b]);
 const bandOf = s => ["excellent", "strong", "good", "moderate"].find(b => s >= D.bands[b]) || "low";
 
 // Same arithmetic as score.py compute(): raw scores do not depend on weights.
@@ -111,12 +116,12 @@ function rescore(c) {
   }
   s *= c.factor; lo *= c.factor; hi *= c.factor;
   if (c.mandatory === "failed_hard") { s = Math.min(s, D.ceiling); lo = Math.min(lo, D.ceiling); hi = Math.min(hi, D.ceiling); }
-  return {c, score: s, range: c.range && hi > lo ? [lo, hi] : null, band: c.needsReview ? "needs_review" : bandOf(s)};
+  return {c, score: s, range: c.range && hi > lo ? [lo, hi] : null, band: D.groups ? groupOf(c, s) : c.needsReview ? "needs_review" : bandOf(s)};
 }
 function ranked() {
   const r = D.cands.map(rescore);
   if (simulated()) {
-    r.sort((a, b) => (a.c.mandatory === "failed_hard") - (b.c.mandatory === "failed_hard") || (D.reviewLast ? a.c.needsReview - b.c.needsReview : 0)
+    r.sort((a, b) => (D.groups ? ORDER.indexOf(a.band) - ORDER.indexOf(b.band) : 0) || (a.c.mandatory === "failed_hard") - (b.c.mandatory === "failed_hard") || (D.reviewLast ? a.c.needsReview - b.c.needsReview : 0)
       || b.score - a.score || b.c.coverage - a.c.coverage || b.c.confScore - a.c.confScore || MR[a.c.mandatory] - MR[b.c.mandatory] || (a.c.id < b.c.id ? -1 : 1));
     r.forEach((x, i) => x.rank = i + 1);
   }
@@ -141,7 +146,7 @@ function drawList() {
       el("span", {className: "top"}, el("b", {}, `#${r.rank} ${c.id}`),
         el("span", {className: "num"}, el("span", {className: "s"}, fmt(r.score)), r.range ? el("span", {className: "small mute"}, ` ${fmt(r.range[0])}–${fmt(r.range[1])}`) : null)),
       track(r.score, r.range),
-      el("span", {className: "meta"}, el("span", {className: r.band === "needs_review" ? "chip warn" : "chip"}, T.B[r.band]), el("span", {}, `${c.known} ${T.data}`), el("span", {}, `${T.conf}: ${T.C[c.confidence]}`),
+      el("span", {className: "meta"}, chip(r.band), c.askFirst.length ? el("span", {className: "warn"}, "! " + T.askFirst) : null, el("span", {}, `${c.known} ${T.data}`), el("span", {}, `${T.conf}: ${T.C[c.confidence]}`),
         c.mandatory === "failed_hard" ? el("span", {className: "bad"}, "✕ " + T.rules) : null,
         c.before ? el("span", {}, "☎ " + `${fmt(c.before.overall_score)} → ${fmt(c.score)}`) : null,
         c.conflicts.length ? el("span", {className: "warn"}, "! " + T.conflict) : null,
@@ -156,7 +161,7 @@ function drawCompare() {
   $("detail").replaceChildren(el("div", {className: "top"}, el("h2", {}, T.cmp), el("button", {className: "btn", onclick: () => { comparing = false; draw(); }}, T.back)),
     el("div", {className: "scroll", style: "margin-top:12px"}, el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}), rs.map(r => el("th", {}, r.c.id, el("div", {className: "num mute small"}, `#${r.rank} · ${fmt(r.score)}`))))),
-      el("tbody", {}, D.criteria.map(k => el("tr", {}, el("th", {scope: "row"}, k.name, el("div", {className: "mute small"}, `${weights[k.id]}%`)),
+      el("tbody", {}, D.criteria.map(k => el("tr", {}, el("th", {scope: "row"}, k.name, el("div", {className: "mute small"}, `${fmt(weights[k.id])}%`)),
         rs.map(r => { const i = r.c.items.find(x => x.id === k.id); return el("td", {}, state(i.state), el("div", {className: "num small"}, `${fmt(i.raw)}/100`), el("div", {className: "small mute"}, T.P[i.prov])); }))),
         el("tr", {}, el("th", {scope: "row"}, T.rules), rs.map(r => el("td", {}, r.c.rules.map(x => el("div", {className: "small"}, state(x.status), " " + x.text)))))))));
 }
@@ -165,9 +170,10 @@ function drawDetail() {
   if (comparing) return drawCompare();
   const r = ranked().find(x => x.c.id === sel);
   if (!r) return box.replaceChildren(el("p", {className: "mute"}, T.none));
-  const c = r.c, kids = [el("div", {className: "top"}, el("h2", {}, `#${r.rank} ${c.id}`), el("span", {className: r.band === "needs_review" ? "chip warn" : "chip"}, T.B[r.band])),
+  const c = r.c, kids = [el("div", {className: "top"}, el("h2", {}, `#${r.rank} ${c.id}`), chip(r.band)),
     el("p", {className: "total num"}, fmt(r.score), el("small", {}, "/100", r.range ? ` · ${T.range} ${fmt(r.range[0])}–${fmt(r.range[1])}` : ""))];
   if (simulated()) kids.push(el("p", {className: "warn small"}, "! " + T.simOn));
+  if (c.askFirst.length) kids.push(el("div", {className: "box"}, el("p", {}, el("b", {}, T.askFirst), " · " + T.notScored), list(c.askFirst)));
   if (c.review.length) kids.push(el("div", {className: "box"}, el("p", {}, el("b", {}, T.review)), list(c.review)));
   if (c.before || c.logistics.length) kids.push(el("h3", {}, T.call),
     c.before ? el("p", {className: "num"}, `${fmt(c.before.overall_score)} → ${fmt(c.score)} · ${c.before.known_criteria} → ${c.known} ${T.data}`) : null,
@@ -175,9 +181,10 @@ function drawDetail() {
   if (c.conflicts.length) kids.push(el("div", {className: "box"}, el("p", {className: "warn"}, "! " + T.conflict), list(c.conflicts.map(x =>
     `${(crit[x.criterion_id] || {}).name || x.rule_id || x.field}: ${T.cv} ${T.S[x.cv_state] || x.cv_state}, ${T.said} ${T.S[x.call_state] || x.call_state} (“${x.quote}”)`))));
   kids.push(el("h3", {}, T.crit), ...c.items.map(i => el("details", {},
-    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute"}, ` · ${weights[i.id]}% ${T.weight}`)), state(i.state), el("span", {className: "num pts"}, fmt(i.raw))),
+    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute"}, ` · ${fmt(weights[i.id])}% ${T.weight}`)), state(i.state), el("span", {className: "num pts"}, fmt(i.raw))),
       track(i.state === "unknown" ? 0 : i.raw, null)),
     i.text ? el("p", {}, i.text) : null,
+    i.depth.length ? list(i.depth) : null,
     i.quotes.length ? i.quotes.map(q => el("blockquote", {}, `“${q.q}”`, el("small", {}, q.at))) : el("p", {className: "mute small"}, T.noquote),
     T.P[i.prov] ? el("p", {className: "small mute"}, T.P[i.prov]) : null)));
   if (c.rules.length) kids.push(el("h3", {}, T.rules), el("ul", {}, c.rules.map(x => el("li", {}, state(x.status), ` ${x.text} `, el("span", {className: "small mute"}, x.note)))));
@@ -193,7 +200,7 @@ function drawDetail() {
   box.scrollTop = 0;
 }
 function drawBar() {
-  const present = ["excellent", "strong", "good", "moderate", "low", "needs_review"].filter(b => ranked().some(r => r.band === b));
+  const present = ["excellent", "strong", "good", "moderate", "low", "needs_review", ...ORDER].filter(b => ranked().some(r => r.band === b));
   if (band && !present.includes(band)) band = "";
   $("chips").replaceChildren(...["", ...present].map(b => { const x = el("button", {className: "btn", onclick: () => { band = b; drawBar(); drawList(); }}, b ? T.B[b] : T.all); x.setAttribute("aria-pressed", String(band === b)); return x; }));
   $("cmpBtn").hidden = picked.size < 2; $("cmpBtn").textContent = `${T.cmp} (${picked.size})`;
@@ -201,7 +208,7 @@ function drawBar() {
 function draw() { drawBar(); drawList(); drawDetail(); }
 function drawSim() {
   $("sim").replaceChildren(el("p", {}, el("b", {}, T.sim + ". "), T.simNote),
-    el("div", {className: "sliders"}, D.criteria.map(c => { const out = el("span", {className: "num"}, weights[c.id] + "%"), i = el("input", {type: "range", min: 0, max: 100, step: 5, value: weights[c.id]});
+    el("div", {className: "sliders"}, D.criteria.map(c => { const out = el("span", {className: "num"}, fmt(weights[c.id]) + "%"), i = el("input", {type: "range", min: 0, max: 100, step: 5, value: weights[c.id]});
       i.value = weights[c.id]; i.oninput = () => { weights[c.id] = +i.value; out.textContent = i.value + "%"; draw(); }; return el("label", {}, el("span", {}, el("span", {}, c.name), out), i); })),
     el("button", {className: "btn", onclick: () => { D.criteria.forEach(c => weights[c.id] = c.weight); drawSim(); draw(); }}, T.reset));
 }

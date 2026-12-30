@@ -1,0 +1,170 @@
+{
+ "CAND-001": [
+  [
+   {
+    "item": "sap_years",
+    "level": "owned",
+    "quote": "Led SAP S/4HANA Asset Management rollout for a hydropower and distribution utility, 2021-2023.",
+    "last_used": 2026
+   },
+   {
+    "item": "eam_years",
+    "level": "proven",
+    "quote": "owned data migration of 40,000 equipment records",
+    "last_used": 2026
+   }
+  ],
+  [
+   {
+    "item": "SAP EAM/PM",
+    "level": "proven",
+    "quote": "owned data migration of 40,000 equipment records",
+    "last_used": 2026
+   },
+   {
+    "item": "SAP S/4HANA",
+    "level": "owned",
+    "quote": "Led SAP S/4HANA Asset Management rollout for a hydropower and distribution utility, 2021-2023.",
+    "last_used": 2025
+   },
+   {
+    "item": "Full-cycle implementation",
+    "level": "owned",
+    "quote": "Led 3 full-cycle implementations, 2 of them on SAP S/4HANA",
+    "last_used": 2025
+   },
+   {
+    "item": "Data migration",
+    "level": "proven",
+    "quote": "owned data migration of 40,000 equipment records",
+    "last_used": 2023
+   }
+  ]
+ ],
+ "CAND-002": [
+  [
+   {
+    "item": "sap_years",
+    "level": "owned",
+    "quote": "phụ trách preventive maintenance và maintenance plan",
+    "last_used": 2026
+   },
+   {
+    "item": "eam_years",
+    "level": "owned",
+    "quote": "phụ trách preventive maintenance và maintenance plan",
+    "last_used": 2026
+   }
+  ],
+  [
+   {
+    "item": "SAP EAM/PM",
+    "level": "owned",
+    "quote": "phụ trách preventive maintenance và maintenance plan",
+    "last_used": 2026
+   },
+   {
+    "item": "SAP S/4HANA",
+    "level": "dated",
+    "quote": "Tham gia dự án nâng cấp SAP S/4HANA cho mảng bảo trì nhà máy",
+    "last_used": 2026
+   }
+  ]
+ ],
+ "CAND-003": [
+  [
+   {
+    "item": "sap_years",
+    "level": "dated",
+    "quote": "SAP ECC PM support and enhancement for offshore and refinery assets.",
+    "last_used": 2026
+   },
+   {
+    "item": "eam_years",
+    "level": "dated",
+    "quote": "SAP ECC PM support and enhancement for offshore and refinery assets.",
+    "last_used": 2026
+   }
+  ],
+  [
+   {
+    "item": "SAP EAM/PM",
+    "level": "dated",
+    "quote": "SAP ECC PM support and enhancement for offshore and refinery assets.",
+    "last_used": 2026
+   },
+   {
+    "item": "Full-cycle implementation",
+    "level": "dated",
+    "quote": "Full-cycle rollout of SAP PM to 2 new refinery units, 2023.",
+    "last_used": 2023
+   }
+  ]
+ ],
+ "CAND-004": [
+  [
+   {
+    "item": "sap_years",
+    "level": "mentioned",
+    "quote": "8 nam kinh nghiem SAP EAM",
+    "last_used": null
+   },
+   {
+    "item": "eam_years",
+    "level": "mentioned",
+    "quote": "8 nam kinh nghiem SAP EAM",
+    "last_used": null
+   }
+  ],
+  [
+   {
+    "item": "SAP EAM/PM",
+    "level": "mentioned",
+    "quote": "SAP PM, SAP EAM, S/4HANA",
+    "last_used": null
+   },
+   {
+    "item": "SAP S/4HANA",
+    "level": "mentioned",
+    "quote": "Da lam S/4HANA",
+    "last_used": null
+   }
+  ]
+ ],
+ "CAND-005": [
+  [
+   {
+    "item": "sap_years",
+    "level": "owned",
+    "quote": "Implemented SAP S/4HANA EAM for a wind and solar power portfolio: maintenance strategies, measuring points, mobile work orders.",
+    "last_used": 2026
+   },
+   {
+    "item": "eam_years",
+    "level": "owned",
+    "quote": "Implemented SAP S/4HANA EAM for a wind and solar power portfolio: maintenance strategies, measuring points, mobile work orders.",
+    "last_used": 2026
+   }
+  ],
+  [
+   {
+    "item": "SAP EAM/PM",
+    "level": "owned",
+    "quote": "Implemented SAP S/4HANA EAM for a wind and solar power portfolio: maintenance strategies, measuring points, mobile work orders.",
+    "last_used": 2026
+   },
+   {
+    "item": "SAP S/4HANA",
+    "level": "owned",
+    "quote": "Implemented SAP S/4HANA EAM for a wind and solar power portfolio: maintenance strategies, measuring points, mobile work orders.",
+    "last_used": 2026
+   },
+   {
+    "item": "Full-cycle implementation",
+    "level": "dated",
+    "quote": "Full-cycle project from blueprint to go-live, 2023-2024.",
+    "last_used": 2024
+   }
+  ]
+ ]
+}

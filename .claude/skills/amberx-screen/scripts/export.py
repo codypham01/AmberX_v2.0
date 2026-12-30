@@ -26,7 +26,8 @@ from pathlib import Path
 import dashboard
 import decisions as dec
 import office
-from labels import say, tones
+import labels
+from labels import say, tag, tones
 
 L = {
     "vi": {
@@ -42,7 +43,7 @@ L = {
         "decision_note": "Quyết định là của recruiter. Báo cáo chỉ là hỗ trợ.", "stage": "Vòng", "date": "Ngày",
         "range": "Khoảng điểm", "known": "Có dữ liệu", "coverage": "Có bằng chứng trực tiếp (%)", "source": "Nguồn", "raw": "Điểm tiêu chí",
         "assess": "Nhận xét", "quotes": "Trích dẫn", "channel": "Kênh", "region": "Khu vực", "by": "Người ghi", "question": "Câu hỏi",
-        "criteria": "Tiêu chí v", "overview": "Xếp hạng", "why": "Vì sao cần xem xét",
+        "criteria": "Tiêu chí v", "overview": "Xếp hạng", "ask_first": "Hỏi trước", "depth": "Độ mạnh bằng chứng", "why": "Vì sao cần xem xét",
         "sheets": ("Xếp hạng", "Chi tiết tiêu chí", "Câu hỏi khi gọi", "Quyết định"),
     },
     "en": {
@@ -58,7 +59,7 @@ L = {
         "decision_note": "The decision is the recruiter's. This report is decision support.", "stage": "Stage",
         "date": "Date", "range": "Score range", "known": "Has data", "coverage": "Direct evidence (%)", "source": "Source", "raw": "Criterion score",
         "assess": "Assessment", "quotes": "Quotes", "channel": "Channel", "region": "Region", "by": "Recorded by", "question": "Question",
-        "criteria": "Criteria v", "overview": "Ranking", "why": "Why it needs a review",
+        "criteria": "Criteria v", "overview": "Ranking", "ask_first": "Ask first", "depth": "Evidence strength", "why": "Why it needs a review",
         "sheets": ("Ranking", "Criteria", "Call questions", "Decisions"),
     },
 }
@@ -103,6 +104,9 @@ def questions_for(c: dict, t: dict) -> list[str]:
     for b in c["score"].get("breakdown") or []:
         if b.get("match_state") in ("unknown", "missing") and b.get("name") not in seen:
             qs.append(f"{t['crit_q']} {b.get('name')} ({t['crit_q_tail']}).")
+    for x in c["score"].get("logistics") or []:
+        if x["match_state"] != "matched":
+            qs.insert(0, f"{t['ask_first']}: {x['name']}. {x['assessment']}")
     return list(dict.fromkeys(qs))
 
 
@@ -128,21 +132,25 @@ def blocks(data: dict, t: dict, lang: str) -> list[tuple]:
     rows = [[t["rank"], t["cand"], t["score"], t["range"], t["band"], t["known"], t["mand"], t["decision"]]]
     for c in data["cands"]:
         s, d = c["score"], data["decisions"].get(c["id"])
-        rows.append([c["rank"], c["id"], num(s["overall_score"], lang), span(s, lang), say("band", s["band"], lang), s.get("known_criteria") or "-",
+        rows.append([c["rank"], c["id"], num(s["overall_score"], lang), span(s, lang), tag(s, lang), s.get("known_criteria") or "-",
                      say("mandatory", s["mandatory_status"], lang), say("decision", d["decision"], lang) if d else t["none"]])
     out.append(("table", rows))
     if data["blocked"]:
         out.append(("p", f"{t['excluded']}: {', '.join(data['blocked'])} - {t['blocked']}."))
     for c in data["cands"]:
         s, a = c["score"], c["analysis"]
-        out.append(("h2", f"{c['rank']}. {c['id']} · {num(s['overall_score'], lang)} · {say('band', s['band'], lang)}"))
+        out.append(("h2", f"{c['rank']}. {c['id']} · {num(s['overall_score'], lang)} · {tag(s, lang)}"))
         out.append(("small", f"{t['conf']}: {say('confidence', s['confidence_level'], lang)} ({s['confidence_score']}) · "
                              f"{t['known']}: {s.get('known_criteria') or '-'}"))
         if s.get("review_reasons"):
             out.append(("p", f"{t['why']}: {'; '.join(s['review_reasons'])}."))
         out.append(("table", [[t["crit"], t["weight"], t["state"], t["raw"], t["contrib"]]]
-                    + [[b["name"], f"{b['weight_pct']:g}%", say("state", b["match_state"], lang), num(b["raw_score"], lang),
+                    + [[b["name"], f"{num(b['weight_pct'], lang)}%", say("state", b["match_state"], lang), num(b["raw_score"], lang),
                         num(b["weighted_contribution"], lang)] for b in s.get("breakdown") or []]))
+        levels = [d for b in s.get("breakdown") or [] for d in b.get("depth") or []]
+        if levels:
+            out.append(("h3", t["depth"]))
+            out += [("bullet", labels.depth(d, lang)) for d in levels]
         if s.get("mandatory_findings"):
             out.append(("h3", t["mand"]))
             out += [("bullet", f"{m['description']}: {say('mandatory', m['outcome'], lang)}") for m in s["mandatory_findings"]]
@@ -168,7 +176,7 @@ def write_csv(data: dict, path: Path, t: dict, lang: str):
         for c in data["cands"]:
             s, d = c["score"], data["decisions"].get(c["id"]) or {}
             w.writerow([office.safe_cell(x) for x in (
-                c["rank"], c["id"], s["overall_score"], say("band", s["band"], lang), s["confidence_score"], say("mandatory", s["mandatory_status"], lang),
+                c["rank"], c["id"], s["overall_score"], tag(s, lang), s["confidence_score"], say("mandatory", s["mandatory_status"], lang),
                 say("decision", d.get("decision"), lang), say("stage", d.get("stage"), lang), d.get("reason", ""))])
 
 
@@ -183,7 +191,7 @@ def write_xlsx(data: dict, path: Path, t: dict, lang: str) -> bool:
     for c in data["cands"]:
         s, d = c["score"], data["decisions"].get(c["id"]) or {}
         by = {b["name"]: b["raw_score"] for b in s.get("breakdown") or []}
-        rows.append([c["rank"], c["id"], s["overall_score"], span(s, lang), say("band", s["band"], lang), s["confidence_score"],
+        rows.append([c["rank"], c["id"], s["overall_score"], span(s, lang), tag(s, lang), s["confidence_score"],
                      s.get("known_criteria"), say("mandatory", s["mandatory_status"], lang), say("decision", d.get("decision"), lang),
                      say("stage", d.get("stage"), lang), d.get("reason", ""), s.get("evidence_coverage_pct"), *(by.get(n) for n in crits)])
     office.add_sheet(wb, names[0], rows, [7, 12, 11, 13, 13, 9, 11, 16, 16, 13, 36, 14] + [13] * len(crits), tones=tone, bars=(t["score"], *crits))
@@ -192,7 +200,7 @@ def write_xlsx(data: dict, path: Path, t: dict, lang: str) -> bool:
     for c in data["cands"]:
         for b in c["score"].get("breakdown") or []:
             rows.append([c["id"], b["name"], b["weight_pct"], say("state", b["match_state"], lang), say("source", b["provenance"], lang), b["raw_score"],
-                         b["weighted_contribution"], b.get("assessment", ""), " | ".join(e.get("quote", "") for e in b.get("evidence") or [])])
+                         b["weighted_contribution"], "\n".join([b.get("assessment", ""), *(labels.depth(d, lang) for d in b.get("depth") or [])]), " | ".join(e.get("quote", "") for e in b.get("evidence") or [])])
     office.add_sheet(wb, names[1], rows, [12, 24, 10, 15, 17, 11, 11, 48, 52], tones=tone, bars=(t["raw"],))
 
     rows = [[t["cand"], "#", t["question"]]] + [[c["id"], i, q] for c in data["cands"] for i, q in enumerate(questions_for(c, t), 1)]
@@ -211,7 +219,7 @@ def write_call_sheet(data: dict, path: Path, t: dict, lang: str):
     lines = [f"# {t['call_title']} - {data['cfg']['requisition_id']}", "", t["call_note"], ""]
     for c in data["cands"]:
         s = c["score"]
-        lines += [f"## {c['rank']}. {c['id']} · {num(s['overall_score'], lang)} · {say('band', s['band'], lang)}", ""]
+        lines += [f"## {c['rank']}. {c['id']} · {num(s['overall_score'], lang)} · {tag(s, lang)}", ""]
         qs = questions_for(c, t)
         lines += [f"{i}. {q}" for i, q in enumerate(qs, 1)] or [t["none"]]
         lines.append("")

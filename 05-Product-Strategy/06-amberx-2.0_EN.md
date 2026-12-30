@@ -70,7 +70,8 @@ Still version 2.0. The formula, weights and locked rules are unchanged; re-runni
 | Email and calendar for candidates | None | `message`: drafts for a call, interview, rejection or offer, plus an `.ics` file. The machine fills in the real name, Claude never sees it; the user sends |
 | Look | Each file had its own style; Word and Excel showed codes such as `needs_review` | HTML, Excel, Word and PDF share one palette and one set of Vietnamese / English words |
 | Review of 2026-12-30 | A password-protected ZIP stopped the whole run; a scanned JD was reported as OK; someone who accepted and then withdrew still counted as hired; the score range ignored penalties | Fixed, with a test for each |
-| Tests | Manual | 77 automated tests in `.claude/skills/amberx-screen/tests/` |
+| Draft formula `amberx-evidence` | Bonus for years; a skill was yes or no; living far away cost only 5 points | Scores the strength of the evidence, turns location into an "Ask first" flag, sorts into call groups. For comparison only (`trial`); the default formula is unchanged |
+| Tests | Manual | 88 automated tests in `.claude/skills/amberx-screen/tests/` |
 
 What a candidate says on the call is labelled `candidate_stated`. Where a criterion needs evidence it is capped at `evidence_inference_cap` (70 by default), and a call never overwrites what the CV settles.
 

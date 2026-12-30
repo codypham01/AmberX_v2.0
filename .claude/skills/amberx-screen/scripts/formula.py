@@ -22,7 +22,7 @@ import localcfg
 
 HERE = Path(__file__).resolve().parent
 BUILTIN_DIR = HERE.parent / "scoring"
-BUILTIN = ("amberx-default", "spec03-v1")
+BUILTIN = ("amberx-default", "amberx-evidence", "spec03-v1")
 DEFAULT_REF = "amberx-default@1"
 LOCAL_DIR = localcfg.REPO / "amberx.local" / "formulas"
 ID_RX = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
@@ -53,6 +53,13 @@ SCHEMA = {
     "score_penalty.enabled": (bool, None, "true/false"),
     "needs_review_ranked_after_verified": (bool, None, "true/false"),
 }
+# Optional blocks: a formula without them scores as before. A block that is there must be complete.
+_PCT = ((int, float), lambda v: 0 <= v <= 100, "0–100")
+OPTIONAL = {
+    "evidence": {f"evidence.{k}": _PCT for k in ("mentioned", "dated", "owned", "proven")},
+    "logistics_separate": {"logistics_separate": (bool, None, "true/false")},
+    "groups": {"groups.call_first_min": _PCT, "groups.backup_min": _PCT},
+}
 META = {"formula_id", "version", "label", "based_on", "created_at"}
 
 
@@ -82,10 +89,11 @@ def validate(f: dict) -> list[str]:
         return ["công thức phải là một object JSON"]
     if not ID_RX.match(str(f.get("formula_id", ""))):
         errs.append("formula_id: chỉ chữ thường, số và '-', 2–41 ký tự")
-    extra = _leaves(f) - set(SCHEMA) - META
+    schema = {**SCHEMA, **{k: v for block, keys in OPTIONAL.items() if block in f for k, v in keys.items()}}
+    extra = _leaves(f) - set(schema) - META
     if extra:
         errs.append(f"trường lạ (không phải tham số đổi được): {sorted(extra)}")
-    for key, (typ, ok, msg) in SCHEMA.items():
+    for key, (typ, ok, msg) in schema.items():
         v = _get(f, key)
         if v is KeyError:
             errs.append(f"thiếu {key}")
@@ -98,6 +106,11 @@ def validate(f: dict) -> list[str]:
             errs.append("partial.min phải nhỏ hơn partial.max")
         if f["matched"]["base"] + f["matched"]["max_bonus"] > 100:
             errs.append("matched.base + matched.max_bonus không được vượt 100")
+        ev, g = f.get("evidence"), f.get("groups")
+        if ev and not f["unknown"]["neutral_value"] <= ev["mentioned"] <= ev["dated"] <= ev["owned"] <= ev["proven"]:
+            errs.append("evidence: phải tăng dần mentioned ≤ dated ≤ owned ≤ proven, và mentioned ≥ unknown.neutral_value")
+        if g and g["backup_min"] >= g["call_first_min"]:
+            errs.append("groups.backup_min phải nhỏ hơn groups.call_first_min")
     return errs
 
 
@@ -200,6 +213,17 @@ def describe(f: dict) -> str:
                f"(đủ điểm cộng khi gấp {full:g} lần ngưỡng, ví dụ yêu cầu 5 năm thì {5 * full:g} năm)")
     else:
         exp = f"đạt là {m['base']:g} điểm, không phân biệt vượt ngưỡng nhiều hay ít"
+    ev, g, more = f.get("evidence"), f.get("groups"), []
+    if ev:
+        exp = "theo độ mạnh của bằng chứng (mục i), không thưởng thêm theo số năm; thiếu năm thì nhân với tỉ lệ đạt"
+        more.append(f"  i. Kinh nghiệm và từng kỹ năng yêu cầu: chỉ nhắc tên hoặc tự khai {ev['mentioned']:g} điểm; có công việc hoặc dự án kèm thời gian "
+                    f"{ev['dated']:g}; nêu rõ phần việc mình phụ trách {ev['owned']:g}; phụ trách và có quy mô hoặc kết quả {ev['proven']:g}. "
+                    f"Kỹ năng CV không nhắc tới: {u['neutral_value']:g}. Năm dùng gần nhất chỉ hiện ra, không tính điểm.")
+    if f.get("logistics_separate"):
+        more.append("  k. Địa điểm: không tính vào điểm; hiện thành cờ \"Hỏi trước\". Trọng số còn lại được chia lại cho đủ 100.")
+    if g:
+        more.append(f"  l. Xếp nhóm: Gọi trước (từ {g['call_first_min']:g} điểm, không vướng gì), Gọi để hỏi rõ (còn điều phải xác minh hoặc vướng địa điểm), "
+                    f"Dự phòng (từ {g['backup_min']:g} điểm), Chưa phù hợp. Máy không loại ai.")
     lines = [
         f"Công thức: {f['label']} ({ref_of(f)})",
         "",
@@ -210,7 +234,7 @@ def describe(f: dict) -> str:
         f"  a. Tiêu chí CV không nhắc tới: {unk}.",
         f"  b. Hiện khoảng điểm (thấp nhất–cao nhất) khi còn tiêu chí chưa biết: {'có' if u['show_range'] else 'không'}.",
         f"  c. Tiêu chí kinh nghiệm đạt: {exp}. Tiêu chí khác đạt: {m['base'] + m['max_bonus']:g} điểm.",
-        f"  d. Đạt một phần: {p['min']:g} + {p['max'] - p['min']:g} × tỉ lệ đạt (ví dụ có 2/4 kỹ năng = {p['min'] + (p['max'] - p['min']) * 0.5:g}).",
+        f"  d. Đạt một phần{' (các tiêu chí khác)' if ev else ''}: {p['min']:g} + {p['max'] - p['min']:g} × tỉ lệ đạt (ví dụ có 2/4 kỹ năng = {p['min'] + (p['max'] - p['min']) * 0.5:g}).",
         ("  e. CV mỏng: dưới {:g}% số tiêu chí hoặc dưới {:g}% trọng số có thông tin thì gắn \"Cần xem xét\", "
          "độ tin cậy Thấp; điểm không bị trừ.".format(t["min_known_criteria_pct"], t["min_known_weight_pct"])
          if t["enabled"] else "  e. CV mỏng: không gắn gì, chấm như bình thường."),
@@ -219,6 +243,7 @@ def describe(f: dict) -> str:
         ("  g. Luật kiểu trừ điểm: được dùng; mức trừ đặt ở từng luật khi duyệt tiêu chí."
          if f["score_penalty"]["enabled"] else "  g. Luật kiểu trừ điểm: tắt; luật đó chỉ còn là cảnh báo. Thiếu nhiều hay ít đã thể hiện qua điểm tiêu chí."),
         f"  h. Ứng viên \"Cần xem xét\" xếp sau người đã đủ thông tin: {'có' if f['needs_review_ranked_after_verified'] else 'không, xếp theo điểm'}.",
+        *more,
         "",
         "Trọng số, luật bắt buộc và ngưỡng band đặt theo từng vị trí khi duyệt tiêu chí, không nằm trong công thức.",
     ]

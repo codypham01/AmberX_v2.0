@@ -11,6 +11,7 @@ Screening
   jdcheck   REQ                    advisory JD check: discriminatory wording, missing info, criteria not in the JD
   status    REQ                    what is done, what Claude / the recruiter still owes
   score     REQ                    validate Claude's output, score, rank, write the markdown report
+  trial     REQ FORMULA            score with another formula beside the current result, to compare; changes nothing
   export    REQ                    interactive HTML, Excel, Word, PDF, CSV and the screening call sheet
   calls     REQ [CAND ...]         screening call sheets to fill in; masks the filled ones for Claude
   blindtest REQ                    compare the ranking with recruiters' own blind rankings
@@ -61,6 +62,7 @@ import hiring  # noqa: E402
 import ingest  # noqa: E402
 import jdcheck  # noqa: E402
 import jobpost  # noqa: E402
+import labels  # noqa: E402
 import localcfg  # noqa: E402
 import offer  # noqa: E402
 import office  # noqa: E402
@@ -180,7 +182,7 @@ def cmd_doctor(args):
     for f in ("SKILL.md", "references/analysis-contract.md", "references/requisition-guide.md",
               "references/requisition.template.json", "references/integrations.md", "references/hiring-workflow.md",
               "references/vn-payroll.json", "assets/report.html", "assets/theme.css",
-              "scoring/default.json", "scoring/README.md", "scoring/questionnaire.md"):
+              "scoring/default.json", "scoring/amberx-evidence.json", "scoring/README.md", "scoring/questionnaire.md"):
         if not (HERE.parent / f).exists():
             required_ok = False
             line("MISSING", f"skill file {f}")
@@ -331,6 +333,45 @@ def cmd_score(args):
         print("Next: `export` for the interactive HTML, Excel, Word, PDF and the screening call sheet.")
     else:
         sys.exit(1)
+
+
+def cmd_trial(args):
+    """Score a run with another formula, beside its own result. The run's scores, formula and decisions stay as they are."""
+    import tempfile
+    d = need_run(args)
+    f = ok(formula.load, args.formula)
+    score.load(d)
+    errs = score.check_config(require_approval=True)
+    if errs:
+        sys.exit("requisition.json: " + "; ".join(errs))
+    now = json.loads((d / "06-output" / "ranking.json").read_text(encoding="utf-8")) if (d / "06-output" / "ranking.json").exists() else []
+    out = d / "11-formula-trial" / formula.ref_of(f)
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp) / args.req
+        for sub in ("02-anonymized", "03-config", "04-ai-analysis"):
+            shutil.copytree(d / sub, t / sub)
+        (t / "01-input").mkdir()
+        (t / "06-output").mkdir()
+        for rel in ("01-input/identity_vault.json", "06-output/decisions.jsonl"):
+            if (d / rel).exists():
+                shutil.copyfile(d / rel, t / rel)
+        (t / "03-config" / "formula.json").write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        ranking, problems = score.main(t, require_approval=False, formula=f)
+        for p in problems:
+            print("! " + p)
+        if not ranking:
+            sys.exit(1)
+        export.run(t, args.lang or localcfg.load().get("report_language", "vi"))
+        shutil.copytree(t / "07-report", out, dirs_exist_ok=True)
+        new = {c: json.loads((t / "06-output" / "scores" / f"{c}.score.json").read_text(encoding="utf-8")) for c in ranking}
+    old = {r["candidate_id"]: r for r in now}
+    L = [f"# {args.req}: {formula.ref_of(f)}", "", "| Ứng viên | Hạng hiện tại | Điểm hiện tại | Hạng thử | Điểm thử | Nhóm |", "|---|---:|---:|---:|---:|---|"]
+    for k, c in enumerate(ranking, 1):
+        o = old.get(c) or {}
+        L.append(f"| {c} | {o.get('rank', '-')} | {o.get('overall_score', '-')} | {k} | {new[c]['overall_score']} | {labels.tag(new[c])} |")
+    L += ["", "Chỉ để so sánh. Điểm, công thức và quyết định của vị trí này không đổi.", ""]
+    (out / "so-sanh.md").write_text("\n".join(L), encoding="utf-8")
+    print("\n" + "\n".join(L) + f"\nWritten to {out}")
 
 
 def cmd_export(args):
@@ -541,6 +582,9 @@ def parser() -> argparse.ArgumentParser:
     p = command("score", cmd_score)
     p.add_argument("--use-active-formula", action="store_true",
                    help="re-score this run with the user's current formula instead of the one saved in the run")
+    p = command("trial", cmd_trial)
+    p.add_argument("formula", help="formula ref, e.g. amberx-evidence")
+    p.add_argument("--lang", choices=("vi", "en"))
     p = command("export", cmd_export)
     p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
     p = command("calls", cmd_calls)

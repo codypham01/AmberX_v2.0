@@ -127,6 +127,9 @@ def merge(analysis: dict, prof: dict, call: dict, notes: str, norm) -> tuple[dic
         if not quotes:
             continue
         cur = by_id[cid]
+        gain = [d for d in u.get("depth") or [] if quoted(d.get("quote"), f"{cid} ({d.get('item')})")]
+        if gain and (cur["match_state"] in ("unknown", "partially_matched") or cur["match_state"] == u["match_state"]):
+            cur["depth"] = (cur.get("depth") or []) + [{**d, "stated": True} for d in gain]  # the engine keeps the strongest per item
         if cur["match_state"] not in ("unknown", "partially_matched"):
             if cur["match_state"] != u["match_state"]:
                 rec["conflicts"].append({"criterion_id": cid, "cv_state": cur["match_state"],

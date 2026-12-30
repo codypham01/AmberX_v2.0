@@ -45,14 +45,15 @@ def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
                 factor *= 1 - penalties.get(f["rule_id"], 0) / 100
         call = s.get("call") or {}
         cands.append({
-            "id": c["id"], "rank": c["rank"], "score": s["overall_score"], "range": s.get("score_range"), "band": s["band"],
+            "id": c["id"], "rank": c["rank"], "score": s["overall_score"], "range": s.get("score_range"), "band": s.get("group") or s["band"],
             "confidence": s["confidence_level"], "known": s.get("known_criteria"), "coverage": s["evidence_coverage_pct"],
             "confScore": s["confidence_score"], "review": s.get("review_reasons") or [], "needsReview": bool(s.get("needs_review")),
-            "mandatory": s["mandatory_status"], "factor": factor,
+            "mandatory": s["mandatory_status"], "open": bool(s.get("ask_first") or s.get("rules_open")),
+            "askFirst": [f"{x['name']}: {x['assessment']}" for x in s.get("logistics") or [] if x["match_state"] != "matched"], "factor": factor,
             "rules": [{"text": f["description"], "status": f["status"], "outcome": f["outcome"], "note": f.get("note") or ""}
                       for f in s["mandatory_findings"]],
             "items": [{"id": b["criterion_id"], "raw": b["raw_score"], "state": b["match_state"], "prov": b["provenance"],
-                       "text": b["assessment"], "excluded": excluded(b),
+                       "text": b["assessment"], "excluded": excluded(b), "depth": [labels.depth(d, lang) for d in b.get("depth") or []],
                        "quotes": [{"q": e["quote"], "at": e.get("location_hint") or ""} for e in b["evidence"]]}
                       for b in s["breakdown"]],
             "strengths": [x["text"] if isinstance(x, dict) else str(x) for x in a.get("strengths") or []],
@@ -62,14 +63,18 @@ def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
             "logistics": [[label, call["logistics"][k]] for k, label in calls.LOGISTICS if k in (call.get("logistics") or {})],
             "decision": {k: d.get(k) for k in ("decision", "stage", "reason")} if d else None,
         })
+    # as scored: a formula may leave location out and share its weight among the rest
+    shown = data["cands"][0]["score"]["breakdown"] if data["cands"] else cfg["criteria"]
+    criteria = [{"id": b["criterion_id"], "name": b["name"], "weight": b["weight_pct"]} for b in shown]
     return {
         "lang": lang, "req": cfg["requisition_id"], "title": cfg.get("job_title", ""), "date": f"{dt.date.today():%d/%m/%Y}",
         "formula": f"{formula.get('label', '')} ({formula.get('formula_id', '?')}@{formula.get('version', '?')})" if formula else "",
         "note": (cfg.get("report_note") or "").lstrip("> ").replace("**", ""),
         "bands": cfg["band_thresholds"], "ceiling": cfg["hard_reject_ceiling"],
         "reviewLast": bool(formula.get("needs_review_ranked_after_verified")),
-        "criteria": [{"id": c["criterion_id"], "name": c["name"], "weight": c["weight_pct"]} for c in cfg["criteria"]],
-        "words": {k: labels.table(k, lang) for k in ("confidence", "band", "state", "source", "decision")}, "decisionTone": labels.TONE_OF,
+        "groups": formula.get("groups"), "criteria": criteria,
+        "words": {**{k: labels.table(k, lang) for k in ("confidence", "state", "source", "decision")},
+                  "band": {**labels.table("band", lang), **labels.table("group", lang)}}, "decisionTone": labels.TONE_OF,
         "blocked": data["blocked"], "cands": cands,
         "funnel": [[funnel.VI[s] if lang == "vi" else funnel.EN[s], n] for s, n in funnel.collect([data["run"]])["steps"]],
     }

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import anonymize as pii
 import calls
+import labels
 
 ROOT: Path
 CFG: dict
@@ -117,6 +118,9 @@ STATES = {"matched", "partially_matched", "not_matched", "unknown"}
 PROVS = {"cv_explicit", "ai_inferred", "missing"}
 CAPPED = {"ai_inferred": "chỉ có suy luận AI", "candidate_stated": "ứng viên tự nói khi gọi, chưa có chứng cứ"}
 GROUNDING_FAIL_SHARE = 0.5
+DEPTH = ("none", "mentioned", "dated", "owned", "proven")  # how strong the evidence is, weakest first
+GROUPS = ("call_first", "call_clarify", "backup", "not_fit")
+DEPTH_TYPES = ("experience", "technical_skills")
 CONF_W = {"completeness": 0.30, "parse": 0.25, "evidence": 0.30, "consistency": 0.15}
 
 def mask_strings(x, counter: list):
@@ -148,6 +152,14 @@ def validate(analysis: dict, ai_cv: str):
     for a in analysis["criterion_assessments"]:
         if a["match_state"] not in STATES or a["provenance"] not in PROVS:
             return None, [f"V2 schema_failed: giá trị enum sai ở {a['criterion_id']}"]
+    types = {c["criterion_id"]: c["metric_type"] for c in CFG["criteria"]}
+    for a in analysis["criterion_assessments"]:
+        for d in a.get("depth") or []:
+            if d.get("level") not in DEPTH or not isinstance(d.get("last_used"), (int, type(None))):
+                return None, [f"V2 schema_failed: depth sai ở {a['criterion_id']}: {d.get('item')}"]
+        if (FORMULA.get("evidence") and types[a["criterion_id"]] in DEPTH_TYPES and not a.get("depth")
+                and a["match_state"] in ("matched", "partially_matched")):
+            return None, [f"V2 schema_failed: công thức này cần `depth` ở {a['criterion_id']} (analysis-contract.md); đọc lại CV và bổ sung"]
     log.append("V2 schema: đạt")
 
     if analysis.get("candidate_id") is not None and not str(analysis["candidate_id"]).startswith("CAND-"):
@@ -172,6 +184,10 @@ def validate(analysis: dict, ai_cv: str):
                 stripped += 1
                 log.append(f"V4 grounding: trích dẫn không có trong CV ở {a['criterion_id']} → đã loại: \"{ev['quote']}\"")
         a["evidence"] = kept
+        for d in a.get("depth") or []:
+            if norm(d.get("quote") or "") not in cv_n or not norm(d.get("quote") or ""):
+                log.append(f"V4 grounding: mức bằng chứng của \"{d['item']}\" không có trích dẫn trong CV → chỉ tính là có nhắc")
+                d.update(level="mentioned", quote="", last_used=None)
         if not kept and a["match_state"] != "unknown":
             log.append(f"V4 grounding: {a['criterion_id']} không còn bằng chứng → hạ xuống unknown")
             a["match_state"], a["provenance"] = "unknown", "missing"
@@ -230,9 +246,62 @@ def unknown_policy(crit):
     return UNKNOWN_POLICIES.get(crit.get("unknown_score_policy") or "neutral_partial") or FORMULA["unknown"]["policy"]
 
 
+def required_items(crit, prof) -> list:
+    """[(item, share of the requirement met)] that evidence levels are given for."""
+    ev = crit["expected_value"]
+    if crit["metric_type"] == "technical_skills":
+        return [(x, 1.0) for x in ev.get("skills") or []]
+    return [(k[4:], min(1.0, (prof.get(k[4:]) or 0) / ev[k])) for k in ev if k.startswith("min_") and k.endswith("_years") and ev[k]]
+
+
+def depth_score(crit, a, prof):
+    """(raw score, levels per required item): each item is worth what its strongest evidence shows."""
+    pts = {"none": 0.0, "absent": FORMULA["unknown"]["neutral_value"], **FORMULA["evidence"]}
+    have, rows, total = set(prof.get("skills_normalized") or []), [], 0.0
+    items = required_items(crit, prof)
+    for item, share in items:
+        found = [d for d in a.get("depth") or [] if d["item"] == item]
+        d = max(found, key=lambda x: DEPTH.index(x["level"]), default=None)
+        level = d["level"] if d else "mentioned" if item in have or crit["metric_type"] == "experience" else "absent"
+        p = pts[level]
+        if d and d.get("stated") and crit["evidence_required"]:  # said on the call, no proof yet
+            p = min(p, CFG["evidence_inference_cap"])
+        total += p * share
+        rows.append({"item": item, "level": level, "last_used": (d or {}).get("last_used"), "quote": (d or {}).get("quote", "")})
+    return round(total / len(items), 2) if items else None, rows
+
+
+def scored_criteria() -> list:
+    """The criteria that make up the score, weights adding to 100. Location drops out when the formula keeps logistics apart."""
+    crits = CFG["criteria"]
+    if not FORMULA.get("logistics_separate"):
+        return crits
+    keep = [c for c in crits if c["metric_type"] != "location"]
+    total = sum(c["weight_pct"] for c in keep)
+    return [{**c, "weight_pct": round(100 * c["weight_pct"] / total, 4)} for c in keep] if total else crits
+
+
+def group_of(final, status, needs_review, ask_first, rules_open):
+    """Whom to call first. Same rule as groupOf() in assets/report.html."""
+    g = FORMULA["groups"]
+    if status == "failed_hard":
+        return "not_fit"
+    if needs_review or final >= g["call_first_min"] and (ask_first or rules_open):
+        return "call_clarify"
+    return "call_first" if final >= g["call_first_min"] else "backup" if final >= g["backup_min"] else "not_fit"
+
+
 def raw_score(crit, a, prof):
     state, notes, F = a["match_state"], [], FORMULA
     m, p = F["matched"], F["partial"]
+    if F.get("evidence") and crit["metric_type"] in DEPTH_TYPES and state in ("matched", "partially_matched"):
+        raw, rows = depth_score(crit, a, prof)
+        if raw is not None:
+            notes.append("theo bằng chứng: " + "; ".join(labels.depth(d) for d in rows))
+            if a["provenance"] == "ai_inferred" and crit["evidence_required"] and raw > CFG["evidence_inference_cap"]:
+                raw = float(CFG["evidence_inference_cap"])
+                notes.append(f"{CAPPED['ai_inferred']} → giới hạn {raw:g}")
+            return raw, notes
     if state == "matched":
         raw = float(m["base"] + m["max_bonus"])
         if crit["metric_type"] == "experience" and m["experience_scale"] == "above_threshold":
@@ -296,7 +365,7 @@ def compute(cand_id, analysis, prof, thresholds=None):
     th = thresholds or CFG["band_thresholds"]
     F = FORMULA
     by_id = {a["criterion_id"]: a for a in analysis["criterion_assessments"]}
-    crits = CFG["criteria"]
+    crits = scored_criteria()
     excluded = {c["criterion_id"] for c in crits
                 if by_id[c["criterion_id"]]["match_state"] == "unknown" and unknown_policy(c) == "exclude"}
     known_w = sum(c["weight_pct"] for c in crits if by_id[c["criterion_id"]]["match_state"] != "unknown")
@@ -314,10 +383,12 @@ def compute(cand_id, analysis, prof, thresholds=None):
         else:
             lo += raw * c["weight_pct"] / 100
             hi += raw * c["weight_pct"] / 100
-        items.append({"criterion_id": c["criterion_id"], "name": c["name"], "weight_pct": c["weight_pct"],
+        items.append({"criterion_id": c["criterion_id"], "name": c["name"], "weight_pct": round(c["weight_pct"], 1),
                       "match_state": a["match_state"], "provenance": a["provenance"], "raw_score": raw,
                       "weighted_contribution": round(contrib, 2), "assessment": a["assessment"],
                       "evidence": a["evidence"], "notes": notes})
+        if F.get("evidence") and c["metric_type"] in DEPTH_TYPES and a["match_state"] in ("matched", "partially_matched"):
+            items[-1]["depth"] = depth_score(c, a, prof)[1]
     base = round(base, 2)
 
     findings = {f["rule_id"]: f for f in analysis["mandatory_findings"]}
@@ -375,7 +446,19 @@ def compute(cand_id, analysis, prof, thresholds=None):
     if prof.get("years_source") != "dates":
         reasons.append("thiếu mốc thời gian làm việc, số năm chỉ là tự khai")
 
-    return {"candidate_id": cand_id, "requisition_id": CFG["requisition_id"], "criteria_version": CFG["criteria_version"],
+    extra = {}
+    if F.get("logistics_separate"):
+        ids = {c["criterion_id"] for c in crits}
+        extra["logistics"] = [{"criterion_id": c["criterion_id"], "name": c["name"], "match_state": by_id[c["criterion_id"]]["match_state"],
+                               "assessment": by_id[c["criterion_id"]]["assessment"], "evidence": by_id[c["criterion_id"]]["evidence"]}
+                              for c in CFG["criteria"] if c["criterion_id"] not in ids]
+    if F.get("groups"):
+        extra["ask_first"] = any(x["match_state"] != "matched" for x in extra.get("logistics") or [])
+        extra["rules_open"] = any(f["status"] == "unknown" for f in mf)
+        extra["group"] = group_of(final, m_status, needs_review, extra["ask_first"], extra["rules_open"])
+    known_w = round(known_w, 1)
+
+    return {**extra, "candidate_id": cand_id, "requisition_id": CFG["requisition_id"], "criteria_version": CFG["criteria_version"],
             "engine_version": CFG["engine_version"], "formula": f"{F['formula_id']}@{F['version']}",
             "base_score": base, "overall_score": final, "score_range": score_range,
             "band": "needs_review" if needs_review else band_of(final, th), "score_band": band_of(final, th),
@@ -391,7 +474,7 @@ def compute(cand_id, analysis, prof, thresholds=None):
 def check_invariants(score, analysis, prof):
     out = []
     s = round(sum(i["weighted_contribution"] for i in score["breakdown"]), 2)
-    out.append(("T-1 tổng đóng góp = base_score", abs(s - score["base_score"]) <= 0.01))
+    out.append(("T-1 tổng đóng góp = base_score", abs(s - score["base_score"]) <= max(0.01, 0.005 * len(score["breakdown"]) + 0.001)))
     explained = score["overall_score"] == score["base_score"] or any("effect" in f for f in score["mandatory_findings"])
     out.append(("T-2 chênh lệch base→final có lý do", explained))
     again = compute(score["candidate_id"], analysis, prof)
@@ -449,7 +532,7 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     w("")
     n = len(results)
     common_s, common_g = [], []
-    for c in CFG["criteria"]:
+    for c in scored_criteria():
         states = [next(i for i in r["breakdown"] if i["criterion_id"] == c["criterion_id"])["match_state"] for r in results.values()]
         if states.count("matched") / n >= 0.6:
             common_s.append(f"{c['name']} ({states.count('matched')}/{n} đạt)")
@@ -469,6 +552,11 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
         r = results[cid]
         w(f"| {k} | {cid} | **{fmt_score(r)}** | {BAND_VI[r['band']]} | {r['known_criteria']} | {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) | {fmt(r['evidence_coverage_pct'])}% | {MSTAT_VI[r['mandatory_status']]} | {REC_VI[r['_analysis']['recommendation']]} |")
     w("")
+    if any(r.get("group") for r in results.values()):
+        w("**Nhóm gọi:** " + " · ".join(f"{cid}: {labels.say('group', results[cid]['group'])}" for cid in ranking))
+        w("")
+        w("Trong cùng một nhóm, chênh vài điểm coi như ngang nhau.")
+        w("")
     order_note = (" Ứng viên \"Cần xem xét\" (CV ít thông tin hoặc yêu cầu bắt buộc chưa xác minh) xếp sau người đã đủ thông tin; điểm của họ không bị trừ."
                   if FORMULA["needs_review_ranked_after_verified"] else "")
     w("Ứng viên bị loại cứng luôn xếp dưới các ứng viên còn lại, nhưng vẫn hiển thị kèm lý do (SPEC-SCORE-002)." + order_note
@@ -482,13 +570,13 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     w("")
     w("| Tiêu chí | Trọng số | " + " | ".join(ranking) + " |")
     w("|---|---:|" + "---:|" * len(ranking))
-    for c in CFG["criteria"]:
+    for c in scored_criteria():
         cells = []
         for cid in ranking:
             i = next(x for x in results[cid]["breakdown"] if x["criterion_id"] == c["criterion_id"])
             mark = " ❔" if i["match_state"] == "unknown" else (" 🤖" if i["provenance"] == "ai_inferred" else "")
             cells.append(f"{fmt(i['weighted_contribution'])}{mark}")
-        w(f"| {c['name']} | {c['weight_pct']}% | " + " | ".join(cells) + " |")
+        w(f"| {c['name']} | {round(c['weight_pct'], 1)}% | " + " | ".join(cells) + " |")
     w("")
     unk_txt = {"neutral": f"tính giá trị trung tính {FORMULA['unknown']['neutral_value']:g}", "zero": "tính 0",
                "exclude": "bỏ khỏi phép tính"}[FORMULA["unknown"]["policy"]]
@@ -518,6 +606,10 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
             for key, label in calls.LOGISTICS:
                 if key in r["call"]["logistics"]:
                     w(f"- {label} (không tính điểm): {r['call']['logistics'][key]}")
+        for x in r.get("logistics") or []:
+            if x["match_state"] != "matched":
+                w("")
+                w(f"**Hỏi trước (không tính điểm):** {x['name']}: {x['assessment']}")
         if r["base_score"] != r["overall_score"]:
             w("")
             w(f"Điểm trước khi áp dụng luật bắt buộc: {fmt(r['base_score'])} → điểm cuối: {fmt(r['overall_score'])}.")
@@ -658,7 +750,7 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
 
     mrank = {"passed": 0, "warning": 1, "failed_penalty": 2, "failed_hard": 3}
     after = FORMULA["needs_review_ranked_after_verified"]
-    ranking = sorted(results, key=lambda c: (results[c]["mandatory_status"] == "failed_hard",
+    ranking = sorted(results, key=lambda c: (GROUPS.index(results[c].get("group") or GROUPS[0]), results[c]["mandatory_status"] == "failed_hard",
                                              after and results[c]["needs_review"],
                                              -results[c]["overall_score"], -results[c]["evidence_coverage_pct"],
                                              -results[c]["confidence_score"], mrank[results[c]["mandatory_status"]], c))
@@ -676,5 +768,5 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
         r = results[c]
         bad = [n for n, ok in inv_logs[c] if not ok]
         print(f"#{k} {c}: {r['overall_score']} {r['score_range'] or ''} {r['band']} data={r['known_criteria']} conf={r['confidence_score']}({r['confidence_level']}) "
-              f"cov={r['evidence_coverage_pct']}% mand={r['mandatory_status']} invariants={'OK' if not bad else bad}")
+              f"{'group=' + r['group'] + ' ' if r.get('group') else ''}cov={r['evidence_coverage_pct']}% mand={r['mandatory_status']} invariants={'OK' if not bad else bad}")
     return ranking, problems

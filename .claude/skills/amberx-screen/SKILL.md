@@ -40,6 +40,7 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 | `A status $RUN` | What is done, what is TODO, each candidate's latest decision |
 | `A formula show` / `accept` / `use REF` / `save FILE` / `list` | The user's scoring formula: show it in plain words, record the user's confirmation, switch to another, save a new one from the questionnaire. See [scoring/README.md](scoring/README.md) |
 | `A score $RUN [--use-active-formula]` | Validates your output, scores, ranks, writes the markdown report. Uses the formula saved in the run, or the user's confirmed formula on the first score (then saves it in the run) |
+| `A trial $RUN amberx-evidence` | Scores the run with another formula and writes the comparison to `11-formula-trial/`. The run's own scores, formula and decisions do not change |
 | `A export $RUN` | Interactive HTML report (one offline file), CSV, Excel, Word, PDF + screening call sheet in `07-report/` |
 | `A calls $RUN [CAND-NNN …]` | Writes call sheets for the recruiter in `01-input/calls/`; masks the ones already filled in for you to read. Run it again after each call |
 | `A message $RUN CAND-NNN call\|interview\|reject\|offer [--at "2027-01-15 14:00" --minutes 60 --where "…"]` | Email draft (`.eml`, `.txt`) and calendar file (`.ics`) in `09-outbox/private/` for the user to send. Real names are filled in by the script; you never see them |
@@ -97,7 +98,7 @@ For every approved `CAND-*.ai_cv.md`, read only that file, then write two things
 - an entry in `02-anonymized/parsed_profiles.json`
 - `04-ai-analysis/CAND-NNN.json`
 
-The contract for both is in [references/analysis-contract.md](references/analysis-contract.md). Assess the evidence against `expected_value`. The weights are not your concern. Do one CV at a time, and don't carry impressions from one CV into the next. Run `status` to see what is still TODO.
+The contract for both is in [references/analysis-contract.md](references/analysis-contract.md). Assess the evidence against `expected_value`, and add the `depth` labels to the experience and skills criteria so any formula can be tried. The weights are not your concern. Do one CV at a time, and don't carry impressions from one CV into the next. Run `status` to see what is still TODO.
 
 ### 7. Score and export
 Run `score`. If a candidate comes back `ai_failed` or `parsed_profiles: …`, fix that one file **once** (re-read its ai_cv, correct the quotes or the fields) and score again. If it fails a second time, leave it failed and report it. Then run `export`.
