@@ -50,6 +50,6 @@ Mở thư mục này trong Claude Code rồi nói việc cần làm, ví dụ "c
 | [`04-User-Guide`](04-User-Guide) | Hướng dẫn sử dụng theo vai trò |
 | [`05-Product-Strategy`](05-Product-Strategy/README.md) | Vì sao chọn phạm vi này, các nghiên cứu và khảo sát |
 | [`06-Database-Reference`](06-Database-Reference/README.md) | So sánh các lựa chọn database cho giai đoạn sau |
-| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README.md) | Một lượt chạy đầy đủ trên dữ liệu giả lập |
+| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README_VI.md) | Một lượt chạy đầy đủ trên dữ liệu giả lập |
 
 Dữ liệu chạy thật nằm trong `runs/`, không đưa lên Git.

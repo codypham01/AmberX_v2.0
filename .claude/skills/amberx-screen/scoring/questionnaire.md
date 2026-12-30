@@ -2,7 +2,7 @@
 
 Dùng khi người dùng **không đồng ý** với công thức mặc định. Chỉ hỏi những phần họ muốn đổi: nếu họ nói "chỉ phần CV thiếu thông tin là không ổn" thì chỉ hỏi phần 1 và 4. Hỏi bằng tình huống, không hỏi tên tham số. Ghi câu trả lời theo cột "Ghi vào".
 
-Không hỏi gì về phần khoá cứng ([README.md](README.md) § Phần khoá cứng). Nếu người dùng muốn đổi phần đó, ví dụ "cho máy tự loại người không đạt", giải thích vì sao không được (luật về AI rủi ro cao và quyết định tự động, xem [05-Product-Strategy/05 §3](../../../../05-Product-Strategy/05-ta-automation-research.md)) và ghi ý kiến của họ vào phần ghi chú.
+Không hỏi gì về phần khoá cứng ([README.md](README.md) § The locked part). Nếu người dùng muốn đổi phần đó, ví dụ "cho máy tự loại người không đạt", giải thích vì sao không được (luật về AI rủi ro cao và quyết định tự động, xem [05-Product-Strategy/05 §3](../../../../05-Product-Strategy/05-ta-automation-research.md)) và ghi ý kiến của họ vào phần ghi chú.
 
 Nếu người dùng đã tự điền [phieu-cau-hoi-recruiter.md](phieu-cau-hoi-recruiter.md), các câu có cùng số với file này: chuyển từng câu trả lời theo cột "Ghi vào", bỏ qua phần họ không đánh dấu. Câu nào họ trả lời không rõ thì hỏi lại, đừng đoán.
 
@@ -84,7 +84,7 @@ Lưu ý cho người dùng: vượt quá nhiều đôi khi là dấu hiệu quá
 
 ## Sau khi hỏi xong
 
-1. Viết file JSON theo [README.md](README.md) § Định dạng, với `based_on = "amberx-default@1"`.
+1. Viết file JSON theo [README.md](README.md) § Format, với `based_on = "amberx-default@1"`.
 2. Đọc lại cho người dùng **bằng lời**, mỗi thay đổi so với mặc định một dòng, kèm ví dụ tình huống mẫu: "CV không ghi chứng chỉ → 0 điểm thay vì 50".
 3. Chờ họ duyệt. Sửa đến khi họ đồng ý.
 4. `A formula save <file>`, rồi `A formula show` và `A formula accept`.

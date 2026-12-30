@@ -1,76 +1,76 @@
-# Công thức chấm điểm
+# Scoring formula
 
-Thư mục này giữ các công thức chấm điểm có sẵn của AmberX. Mỗi người dùng chấm theo **công thức của riêng họ**: lần đầu, AmberX trình bày công thức mặc định; người dùng đồng ý thì dùng nó, không đồng ý thì AmberX hỏi theo [questionnaire.md](questionnaire.md) và lưu công thức mới cho người đó.
+This folder holds the scoring formulas that come with AmberX. Each user scores with **their own formula**: the first time, AmberX presents the default one; if the user agrees it is used, otherwise AmberX asks the questions in [questionnaire.md](questionnaire.md) and saves a new formula for that person.
 
-| File | Là gì |
+| File | What it is |
 |---|---|
-| `default.json` | Công thức mặc định (`amberx-default`). Dựa trên phát hiện pilot #1–#8, #15 và khảo sát TA ([05-Product-Strategy/08](../../../../05-Product-Strategy/08-ta-survey-results.md)) |
-| `amberx-evidence.json` | **Bản nháp** (`amberx-evidence`): chấm theo độ mạnh của bằng chứng, tách địa điểm khỏi điểm, xếp nhóm gọi. Chưa kiểm chứng với recruiter; thử bằng `A trial $RUN amberx-evidence`, không tự đặt làm công thức đang dùng |
-| `spec03-v1.json` | Công thức cũ trước 2026-12-17. Chỉ để so sánh và chạy lại pilot; không đề xuất cho người dùng |
-| `questionnaire.md` | Bộ câu hỏi khai thác công thức người dùng muốn, viết cho Claude (mỗi câu trả lời ghi vào tham số nào) |
-| `phieu-cau-hoi-recruiter.md` | Cùng bộ câu hỏi, bản dành cho recruiter: chỉ có câu hỏi và ô đánh dấu, để gửi hoặc in ra cho họ tự điền |
+| `default.json` | The default formula (`amberx-default`). Based on pilot findings #1–#8 and #15 and the TA survey ([05-Product-Strategy/08](../../../../05-Product-Strategy/08-ta-survey-results.md), in Vietnamese) |
+| `amberx-evidence.json` | **Draft** (`amberx-evidence`): scores by the strength of the evidence, takes location out of the score, sorts candidates into call groups. Not checked with recruiters yet; try it with `A trial $RUN amberx-evidence`, never make it the active formula on your own |
+| `spec03-v1.json` | The formula used before 2026-12-17. Only for comparison and for re-running the pilot; do not suggest it to users |
+| `questionnaire.md` | The questions that draw out the formula a user wants, written for Claude in Vietnamese (which answer goes into which parameter) |
+| `phieu-cau-hoi-recruiter.md` | The same questions for the recruiter, in Vietnamese: questions and tick boxes only, to send or print |
 
-## Quy trình
+## Workflow
 
-1. **Lần đầu** (chưa có `formula.confirmed_at` trong `amberx.local.json`): chạy `A formula show`, đọc cho người dùng **cả hai phần**, phần khoá cứng và phần đổi được. Hỏi họ có đồng ý không.
-2. **Đồng ý:** `A formula accept`. Lệnh ghi công thức đang dùng, phiên bản và ngày xác nhận vào `amberx.local.json`.
-3. **Không đồng ý:** hỏi theo [questionnaire.md](questionnaire.md), chỉ những phần họ muốn đổi. Nếu họ muốn tự điền, đưa họ [phieu-cau-hoi-recruiter.md](phieu-cau-hoi-recruiter.md) rồi chuyển câu trả lời theo questionnaire.md (cùng số câu). Viết file JSON theo bảng tham số bên dưới, đọc lại cho họ bằng lời, chờ họ duyệt, rồi `A formula save <file>`. Lệnh kiểm tra file, lưu thành phiên bản mới trong `amberx.local/formulas/` (git-ignored) và đặt làm công thức đang dùng. Sau đó chạy `A formula show` và `A formula accept` để người dùng xác nhận bản đã lưu.
-4. **Mỗi lần duyệt tiêu chí (Gate 1)**: nhắc tên và phiên bản công thức đang dùng. `score` chép công thức đó vào `03-config/formula.json` của run, nên chấm lại run cũ luôn ra cùng kết quả, kể cả khi người dùng đổi công thức sau đó.
-5. **Đổi về mặc định:** `A formula use amberx-default`, rồi `A formula accept`.
+1. **First time** (no `formula.confirmed_at` in `amberx.local.json`): run `A formula show` and read the user **both parts**, the locked one and the changeable one, in their language. Ask whether they agree.
+2. **They agree:** `A formula accept`. It writes the active formula, its version and the confirmation date to `amberx.local.json`.
+3. **They do not agree:** ask from [questionnaire.md](questionnaire.md), only about the parts they want to change. If they prefer to fill it in themselves, give them [phieu-cau-hoi-recruiter.md](phieu-cau-hoi-recruiter.md) and transfer the answers with questionnaire.md (same question numbers). Write the JSON file from the parameter table below, read it back in plain words, wait for their approval, then `A formula save <file>`. The command checks the file, saves it as a new version in `amberx.local/formulas/` (git-ignored) and makes it the active formula. Then run `A formula show` and `A formula accept` so the user confirms the saved version.
+4. **Every time criteria are approved (Gate 1):** name the active formula and its version. `score` copies it into the run's `03-config/formula.json`, so re-scoring an old run always gives the same result, even if the user changes the formula later.
+5. **Back to the default:** `A formula use amberx-default`, then `A formula accept`.
 
-`score` từ chối chạy khi người dùng chưa xác nhận công thức nào.
+`score` refuses to run until the user has confirmed a formula.
 
-## Phần khoá cứng
+## The locked part
 
-Người dùng **không đổi được**, nhưng vẫn phải được đọc và xác nhận đã biết:
+Users **cannot change** these, but they must still be read out and confirmed as known:
 
-1. Máy không tự loại ứng viên. Ứng viên luôn hiện trong báo cáo, kèm lý do; người dùng quyết định.
-2. Không chấm theo tuổi, giới tính, ngoại hình, quê quán, hôn nhân, tôn giáo, dân tộc, sức khoẻ hay thuộc tính được bảo vệ khác.
-3. Mỗi tiêu chí phải có trích dẫn nguyên văn từ CV, hoặc ghi rõ là chưa có thông tin. Trích dẫn không có trong CV bị loại.
-4. CV được ẩn danh trước khi gửi AI. Claude không trả điểm; engine tính mọi con số.
-5. Điểm tổng là tổng có trọng số; tổng trọng số bằng 100.
+1. The machine never rejects a candidate. Every candidate stays in the report, with reasons; the user decides.
+2. No scoring on age, gender, appearance, place of origin, marital status, religion, ethnicity, health or any other protected attribute.
+3. Every criterion needs a verbatim quote from the CV, or is marked as having no information. A quote that is not in the CV is dropped.
+4. CVs are anonymised before the AI sees them. Claude returns no scores; the engine computes every number.
+5. The overall score is a weighted sum; the weights add up to 100.
 
-## Tham số đổi được
+## Parameters that can change
 
-| Tham số | Mặc định | Ý nghĩa | Giá trị cho phép |
+| Parameter | Default | Meaning | Allowed values |
 |---|---|---|---|
-| `unknown.policy` | `neutral` | Tiêu chí không có thông tin tính thế nào | `neutral` (tính `neutral_value`), `zero` (tính 0), `exclude` (bỏ khỏi phép tính, chia lại theo trọng số còn lại) |
-| `unknown.neutral_value` | 50 | Điểm cho tiêu chí trống khi `policy = neutral` | 0–100 |
-| `unknown.show_range` | `true` | Hiện khoảng điểm: thấp nhất (mọi tiêu chí trống = 0) đến cao nhất (= 100) | `true` / `false` |
-| `matched.experience_scale` | `above_threshold` | Tiêu chí kinh nghiệm đạt thì có phân biệt người vượt ngưỡng nhiều không | `above_threshold`, `flat` (đạt = `base`) |
-| `matched.base` | 80 | Điểm khi vừa đạt ngưỡng | 50–100 |
-| `matched.max_bonus` | 20 | Điểm cộng tối đa khi vượt ngưỡng; `base + max_bonus` ≤ 100 | 0–50 |
-| `matched.full_bonus_at_excess_ratio` | 1.0 | Vượt ngưỡng bao nhiêu thì được đủ điểm cộng. 1.0 = gấp đôi ngưỡng (5 năm → 10 năm) | 0.1–5 |
-| `partial.min`, `partial.max` | 40, 80 | Khoảng điểm cho "đạt một phần": `min + (max − min) × tỉ lệ đạt` | 0 ≤ min < max ≤ 100 |
-| `thin_cv.enabled` | `true` | Bật luật CV mỏng | `true` / `false` |
-| `thin_cv.min_known_criteria_pct` | 50 | Dưới tỉ lệ tiêu chí có dữ liệu này thì là CV mỏng | 0–100 |
-| `thin_cv.min_known_weight_pct` | 50 | Dưới tỉ lệ trọng số có dữ liệu này thì là CV mỏng | 0–100 |
-| `unknown_hard_rule` | `needs_review` | Luật bắt buộc (`hard_reject`) chưa xác minh được thì sao | `needs_review` (gắn "Cần xem xét"), `warning` (chỉ cảnh báo) |
-| `score_penalty.enabled` | `false` | Cho phép luật kiểu trừ điểm (`score_penalty`) | `true` / `false`. Khi `false`, luật trừ điểm chỉ còn là cảnh báo |
-| `needs_review_ranked_after_verified` | `true` | Ứng viên "Cần xem xét" xếp sau người đã đủ thông tin | `true` / `false` |
+| `unknown.policy` | `neutral` | How a criterion without information counts | `neutral` (counts as `neutral_value`), `zero` (counts as 0), `exclude` (left out, the remaining weights are rescaled) |
+| `unknown.neutral_value` | 50 | Points for an empty criterion when `policy = neutral` | 0–100 |
+| `unknown.show_range` | `true` | Show the score range: lowest (every empty criterion = 0) to highest (= 100) | `true` / `false` |
+| `matched.experience_scale` | `above_threshold` | Whether a met experience criterion separates people well above the threshold | `above_threshold`, `flat` (met = `base`) |
+| `matched.base` | 80 | Points for just meeting the threshold | 50–100 |
+| `matched.max_bonus` | 20 | Most bonus points for exceeding the threshold; `base + max_bonus` ≤ 100 | 0–50 |
+| `matched.full_bonus_at_excess_ratio` | 1.0 | How far above the threshold earns the full bonus. 1.0 = twice the threshold (5 years → 10 years) | 0.1–5 |
+| `partial.min`, `partial.max` | 40, 80 | Points for "partly met": `min + (max − min) × share met` | 0 ≤ min < max ≤ 100 |
+| `thin_cv.enabled` | `true` | Turns the thin-CV rule on | `true` / `false` |
+| `thin_cv.min_known_criteria_pct` | 50 | Below this share of criteria with data, the CV is thin | 0–100 |
+| `thin_cv.min_known_weight_pct` | 50 | Below this share of weight with data, the CV is thin | 0–100 |
+| `unknown_hard_rule` | `needs_review` | What happens when a mandatory rule (`hard_reject`) could not be verified | `needs_review` (marked "Cần xem xét"), `warning` (a warning only) |
+| `score_penalty.enabled` | `false` | Allows rules that deduct points (`score_penalty`) | `true` / `false`. When `false`, such a rule is only a warning |
+| `needs_review_ranked_after_verified` | `true` | "Cần xem xét" candidates rank after those with complete information | `true` / `false` |
 
-Ba khối không bắt buộc. Công thức không có khối nào thì chấm như trước; đã có thì phải đủ các trường:
+Three blocks are optional. A formula without a block scores as before; a block that is present must have all its fields:
 
-| Tham số | Trong `amberx-evidence` | Ý nghĩa |
+| Parameter | In `amberx-evidence` | Meaning |
 |---|---|---|
-| `evidence.mentioned`, `.dated`, `.owned`, `.proven` | 50, 70, 85, 100 | Điểm cho từng mức bằng chứng của mỗi kỹ năng và mỗi loại kinh nghiệm yêu cầu, tăng dần. Mức do Claude ghi kèm trích dẫn ([analysis-contract.md](../references/analysis-contract.md)). Có khối này thì không còn thưởng theo số năm |
-| `logistics_separate` | `true` | Địa điểm không tính vào điểm, hiện thành cờ "Hỏi trước"; trọng số còn lại chia lại cho đủ 100 |
-| `groups.call_first_min`, `groups.backup_min` | 70, 50 | Xếp nhóm Gọi trước / Gọi để hỏi rõ / Dự phòng / Chưa phù hợp. Không ai bị loại khỏi báo cáo |
+| `evidence.mentioned`, `.dated`, `.owned`, `.proven` | 50, 70, 85, 100 | Points for each level of evidence of every required skill and kind of experience, increasing. Claude records the level with a quote ([analysis-contract.md](../references/analysis-contract.md)). With this block there is no bonus for extra years |
+| `logistics_separate` | `true` | Location does not count in the score and becomes an "Hỏi trước" (ask first) flag; the remaining weights are rescaled to 100 |
+| `groups.call_first_min`, `groups.backup_min` | 70, 50 | Sorts into Gọi trước (call first) / Gọi để hỏi rõ (call to clarify) / Dự phòng (backup) / Chưa phù hợp (not a match yet). Nobody is left out of the report |
 
-Ngưỡng band (Xuất sắc, Mạnh, Tốt, Trung bình), trọng số và luật bắt buộc vẫn đặt theo từng vị trí trong `requisition.json` ở Gate 1, không nằm trong công thức.
+Band thresholds (Xuất sắc, Mạnh, Tốt, Trung bình), weights and mandatory rules are still set per position in `requisition.json` at Gate 1; they are not part of the formula.
 
-### "Cần xem xét" nghĩa là gì
+### What "Cần xem xét" (needs review) means
 
-Ứng viên được gắn **Cần xem xét** khi CV mỏng (dưới ngưỡng `thin_cv`) hoặc một luật bắt buộc chưa xác minh được. Điểm **không bị trừ** (SPEC-SCORE-006): báo cáo vẫn hiện điểm và khoảng điểm, kèm lý do. Độ tin cậy của CV mỏng luôn là Thấp. Các câu cần hỏi nằm trong phiếu gọi sàng lọc.
+A candidate is marked **Cần xem xét** when the CV is thin (below the `thin_cv` thresholds) or a mandatory rule could not be verified. The score is **not cut** (SPEC-SCORE-006): the report still shows the score and its range, with the reason. Confidence for a thin CV is always Low. The questions to ask are in the screening call sheet.
 
-## Định dạng file công thức người dùng
+## Format of a user's formula file
 
-Giống `default.json`, với:
-- `formula_id`: chữ thường, số và `-`, không trùng `amberx-default`, `amberx-evidence` hay `spec03-v1`. Không đặt tên thật của người dùng vào; dùng nhãn như `my-formula`.
-- `version`: `formula save` tự tăng; không cần điền.
-- `based_on`: `amberx-default@1` nếu sửa từ mặc định.
-- Không thêm trường nào ngoài bảng tham số trên. `formula save` từ chối trường lạ.
+Same as `default.json`, with:
+- `formula_id`: lower-case letters, digits and `-`, not `amberx-default`, `amberx-evidence` or `spec03-v1`. Never the user's real name; use a label such as `my-formula`.
+- `version`: `formula save` increases it; no need to fill it in.
+- `based_on`: `amberx-default@1` when it starts from the default.
+- No fields beyond the parameter tables above. `formula save` refuses unknown fields.
 
-## Đề xuất từ `learn`
+## Proposals from `learn`
 
-`learn` có thể ghi một công thức đề xuất vào `runs/learning/de-xuat_….json`. Đó chỉ là file để đọc: công thức đang dùng không đổi cho tới khi người dùng đồng ý, rồi mới chạy `formula save` và `formula accept` như trên. Mỗi đề xuất chỉ đổi một bước nhỏ, không bao giờ đụng tới phần khoá cứng, tiêu chí hay trọng số.
+`learn` may write a proposed formula to `runs/learning/de-xuat_….json`. It is only a file to read: the active formula stays as it is until the user agrees, and only then are `formula save` and `formula accept` run as above. A proposal changes one small step at a time and never touches the locked part, the criteria or the weights.

@@ -50,6 +50,6 @@ Open this folder in Claude Code and say what you need, for example "screen these
 | [`04-User-Guide`](04-User-Guide) | User guides by role |
 | [`05-Product-Strategy`](05-Product-Strategy/README.md) | Why this scope, research and survey |
 | [`06-Database-Reference`](06-Database-Reference/README.md) | Database options for a later stage |
-| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README_EN.md) | One full run on simulated data |
+| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README.md) | One full run on simulated data |
 
 Real run data stays in `runs/`, which is not in Git.
