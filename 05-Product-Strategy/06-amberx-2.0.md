@@ -73,7 +73,8 @@ Vẫn là phiên bản 2.0. Công thức, trọng số và các luật khoá c�
 | Công thức nháp `amberx-evidence` | Thưởng theo số năm; kỹ năng chỉ có hoặc không; ở xa chỉ mất 5 điểm | Chấm theo độ mạnh của bằng chứng, địa điểm thành cờ "Hỏi trước", xếp nhóm gọi. Chỉ để so sánh (`trial`), công thức mặc định không đổi |
 | Khi file có lỗi | Một CV lỗi làm dừng cả lượt chấm | CV đó báo lỗi riêng, các CV khác vẫn có điểm; tiêu chí sai được giải thích rõ; báo cáo cũ hơn dữ liệu thì có cảnh báo |
 | Học từ quyết định | Chưa có | `decide --why` và `outcome` ghi nhóm lý do, điểm từng tiêu chí, kết quả thử việc; `learn` chỉ ra chỗ điểm lệch với recruiter và đề xuất một thay đổi nhỏ khi đủ dữ liệu. Không tự áp dụng; mới thử trên dữ liệu giả lập |
-| Kiểm thử | Làm tay | 115 test tự động trong `.claude/skills/amberx-screen/tests/` |
+| Đọc file đầu vào | Khung chữ trong Word bị dính chữ và lặp; file Notepad "Unicode" đọc ra ký tự rác; tên sai trong `candidates.csv` làm lọt tên thật | Đọc đúng khung chữ, CV chia cột bằng bảng, các kiểu lưu của Notepad và Excel; báo CV gửi trùng và tên không khớp. Kiểm tra JD không chặn nhầm câu "không phân biệt giới tính", bắt thêm "Tuổi: 22 - 35", "Tuyển 2 nữ", chữ không dấu |
+| Kiểm thử | Làm tay | 123 test tự động trong `.claude/skills/amberx-screen/tests/` |
 
 Lời ứng viên nói khi gọi mang nhãn `candidate_stated`. Tiêu chí cần chứng cứ thì bị giới hạn ở `evidence_inference_cap` (mặc định 70), và cuộc gọi không ghi đè điều CV đã nói rõ.
 

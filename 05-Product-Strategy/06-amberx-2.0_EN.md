@@ -73,7 +73,8 @@ Still version 2.0. The formula, weights and locked rules are unchanged; re-runni
 | Draft formula `amberx-evidence` | Bonus for years; a skill was yes or no; living far away cost only 5 points | Scores the strength of the evidence, turns location into an "Ask first" flag, sorts into call groups. For comparison only (`trial`); the default formula is unchanged |
 | When a file is wrong | One bad CV stopped the whole run | That CV fails alone and the rest are scored; a wrong requisition is explained; reports older than their data carry a warning |
 | Learning from decisions | None | `decide --why` and `outcome` record reason codes, criterion scores and probation results; `learn` shows where scores and the recruiter disagree and proposes one small change once there is enough data. Never applied by itself; tried on synthetic data only |
-| Tests | Manual | 115 automated tests in `.claude/skills/amberx-screen/tests/` |
+| Reading input files | Word text boxes came out glued together and twice; "Unicode" Notepad files came out as garbage; a wrong name in `candidates.csv` let the real one through | Text boxes, CVs laid out with tables, and Notepad and Excel encodings are read correctly; duplicate CVs and names that do not match are reported. The JD check no longer blocks "regardless of gender" and now catches "Tuổi: 22 - 35", "Tuyển 2 nữ" and unaccented wording |
+| Tests | Manual | 123 automated tests in `.claude/skills/amberx-screen/tests/` |
 
 What a candidate says on the call is labelled `candidate_stated`. Where a criterion needs evidence it is capped at `evidence_inference_cap` (70 by default), and a call never overwrites what the CV settles.
 

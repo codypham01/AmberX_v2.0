@@ -16,10 +16,13 @@ written). Logs print candidate_id and categories only, never values.
 from __future__ import annotations
 
 import csv
+import difflib
 import json
 import re
 import unicodedata
 from pathlib import Path
+
+import files
 
 EMAIL = re.compile(r"[\w.+-]+[ \t]?@+[ \t]?[\w-]+\.[\w.-]+|[\w.+-]+\s?[(\[]\s?at\s?[)\]]\s?[\w-]+(?:\.|\s?[(\[]\s?dot\s?[)\]]\s?)[\w.-]+", re.I)
 # Any grouping: 0912 34 56 78, 0912.345.678, (+84) 912-345-678, 84912345678, +1 415 555 0100.
@@ -325,7 +328,7 @@ def looks_like_name(line: str) -> bool:
 
 def read_csv(path: Path) -> list[dict]:
     """Rows of a CSV saved by hand or by Excel, which writes ";" instead of "," on a Vietnamese Windows."""
-    text = path.read_text(encoding="utf-8-sig")
+    text = files.read_text(path)
     head = text.split("\n", 1)[0]
     return list(csv.DictReader(text.splitlines(), delimiter=";" if head.count(";") > head.count(",") else ","))
 
@@ -350,6 +353,12 @@ def load_csv_names(run: Path, vault: dict) -> dict:
     return out
 
 
+def _alike(a: str, b: str) -> bool:
+    """Close enough to be one name with a typo, so a heading on the first line never replaces the name the user gave."""
+    a, b = (strip_accents(t).lower().strip("# ") for t in (a, b))
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.7
+
+
 def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_year: bool = True):
     counts: dict[str, int] = {}
 
@@ -360,6 +369,8 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
     known_name = " ".join(plain(known_name).split()) if known_name else None
     name, name_source = known_name, ("csv" if known_name else None)
     lines_in = text.splitlines()
+    if name and not name_regex(name).search(text):  # a typo, or Excel wrote "Tr?n An": look for the real name as well
+        name, name_source = None, "csv_not_in_cv"
     if name is None:
         for line in lines_in:
             m = NAME_LABEL.match(line)
@@ -368,9 +379,10 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
                 break
     if name is None:  # weakest source: a name-shaped line among the first 3 non-empty, non-marker lines
         heads = [l for l in lines_in if l.strip() and not l.strip().startswith("[")][:3]
-        guess = next((l for l in heads if looks_like_name(l)), None)
+        guess = next((l for l in heads if looks_like_name(l) and (not known_name or _alike(l, known_name))), None)
         if guess:
             name, name_source = guess.strip().strip("#").strip(), "first_line"
+    name = name or known_name
 
     lines_out, section, edu_lines = [], None, 0
     header_left, personal, seen = HEADER_LINES, True, 0  # personal: still in the block above the first section

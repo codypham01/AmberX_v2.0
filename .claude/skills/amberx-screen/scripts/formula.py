@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 
 import localcfg
+from files import read_json
 
 HERE = Path(__file__).resolve().parent
 BUILTIN_DIR = HERE.parent / "scoring"
@@ -157,7 +158,7 @@ def active(cfg: dict | None = None) -> tuple[dict, bool]:
 
 def _write_state(**kw):
     if localcfg.PATH.exists():
-        data = json.loads(localcfg.PATH.read_text(encoding="utf-8"))
+        data = read_json(localcfg.PATH)
     else:
         data = localcfg.defaults()
         data.pop("_comment", None)
@@ -178,7 +179,7 @@ def accept() -> dict:
 
 
 def save(path: Path) -> dict:
-    f = json.loads(Path(path).read_text(encoding="utf-8"))
+    f = read_json(path)
     if f.get("formula_id") in BUILTIN:
         raise ValueError(f"không được ghi đè công thức có sẵn '{f['formula_id']}'; đặt formula_id khác")
     f["version"] = (_local_versions(str(f.get("formula_id", ""))) or [0])[-1] + 1

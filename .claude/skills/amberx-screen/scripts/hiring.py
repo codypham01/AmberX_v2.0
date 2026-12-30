@@ -15,6 +15,7 @@ from pathlib import Path
 
 import decisions as dec
 import labels
+from files import read_json
 
 INTAKE = """# Trao đổi mở vị trí (intake) - {req}
 
@@ -83,7 +84,7 @@ def debrief(cfg: dict, cid: str) -> str:
 
 
 def run(run_dir: Path) -> list[str]:
-    cfg = json.loads((run_dir / "03-config" / "requisition.json").read_text(encoding="utf-8"))
+    cfg = read_json(run_dir / "03-config" / "requisition.json")
     base = run_dir / "08-hiring"
     (base / "debrief").mkdir(parents=True, exist_ok=True)
     made = []

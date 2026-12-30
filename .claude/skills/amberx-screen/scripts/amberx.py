@@ -73,6 +73,7 @@ import outreach  # noqa: E402
 import plan  # noqa: E402
 import recruiting  # noqa: E402
 import score  # noqa: E402
+from files import read_json
 
 VERSION = "2.0"
 REPO = localcfg.REPO
@@ -230,12 +231,16 @@ def cmd_prepare(args):
             print(f"{r['candidate_id']}: ingest {r['status']}{' (' + r.get('error', '') + ')' if r.get('error') else ''}")
         elif r.get("method") == "ocr":
             print(f"{r['candidate_id']}: read by OCR ({r['chars']} chars) - check its ai_cv for OCR errors")
+        if r.get("same_as"):
+            print(f"{r['candidate_id']}: CHECK - same text as {r['same_as']}, probably the same CV sent twice")
     results = anonymize.run(d, mask_grad_year=not args.keep_grad_year)
     ok = [r for r in results if r["ai_processing"] == "approved"]
     for r in results:
         extra = f" remaining={r['pii_remaining']}" if r["pii_remaining"] else ""
         print(f"{r['candidate_id']}: removed={r['pii_removed']} categories={r['pii_categories_detected']} "
               f"name_source={r['name_source']} gate={r['ai_processing']}{extra}")
+        if r["name_source"] == "csv_not_in_cv":
+            print(f"{r['candidate_id']}: CHECK - the name in candidates.csv is not in this CV: correct it there, or skim the ai_cv before Claude reads it")
     for r in ok:
         if r.get("lines_to_check"):
             where = ", ".join(f"line {x['line']} ({x['category']})" for x in r["lines_to_check"][:6])
@@ -251,7 +256,7 @@ def cmd_jdcheck(args):
     if not (d / "01-input" / "jd" / "jd.md").exists():
         sys.exit("No JD yet: put it in 01-input/jd/ first.")
     cfg_p = d / "03-config" / "requisition.json"
-    req = json.loads(cfg_p.read_text(encoding="utf-8")) if cfg_p.exists() else None
+    req = read_json(cfg_p) if cfg_p.exists() else None
     findings = jdcheck.run(d, req, args.req)
     for f in findings:
         print(f"{f['level'].upper():<5} {f['rule']}: {f.get('match') or f.get('message')}")
@@ -339,7 +344,7 @@ def cmd_score(args):
     for p in problems:
         print("!", p)
     if ranking:
-        cfg = json.loads((d / "03-config" / "requisition.json").read_text(encoding="utf-8"))
+        cfg = read_json(d / "03-config" / "requisition.json")
         print(f"\nReport: {d / '07-report' / (cfg['requisition_id'] + '_bao-cao-cham-diem.md')}")
         print("Next: `export` for the interactive HTML, Excel, Word, PDF and the screening call sheet.")
     else:
@@ -550,7 +555,7 @@ def cmd_message(args):
     d = need_run(args)
     cfg = localcfg.load()
     req_p = d / "03-config" / "requisition.json"
-    job = json.loads(req_p.read_text(encoding="utf-8")).get("job_title", "") if req_p.exists() else ""
+    job = read_json(req_p).get("job_title", "") if req_p.exists() else ""
     if not job:
         sys.exit("requisition.json has no job_title yet.")
     try:

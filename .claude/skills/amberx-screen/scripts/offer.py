@@ -17,6 +17,7 @@ from pathlib import Path
 
 import decisions
 import plan
+from files import read_json
 
 LAW = Path(__file__).resolve().parent.parent / "references" / "vn-payroll.json"
 LEVELS = {"manager": "Người quản lý doanh nghiệp", "college": "Cần trình độ cao đẳng trở lên",
@@ -268,7 +269,7 @@ def run(run_dir: Path, cid: str, approve_by: str | None = None, today: dt.date |
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(template(cid), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return [], False, True
-    t = json.loads(p.read_text(encoding="utf-8"))
+    t = read_json(p)
     if t.get("candidate_id") != cid:
         raise ValueError("candidate_id does not match the file name")
     found = check(run_dir, t, today)
@@ -292,7 +293,7 @@ def ready(run_dir: Path, cid: str, today: dt.date | None = None) -> dict:
     p = path(run_dir, cid)
     if not p.exists():
         raise ValueError(f"{cid}: no offer terms yet; run `offer` first")
-    t = json.loads(p.read_text(encoding="utf-8"))
+    t = read_json(p)
     bad = [m for lv, m in check(run_dir, t, today) if lv == "block"]
     if bad:
         raise ValueError(f"{cid}: the offer terms do not pass: " + "; ".join(bad))

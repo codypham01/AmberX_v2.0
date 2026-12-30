@@ -152,6 +152,8 @@ class Learn(unittest.TestCase):
         self.assertIn("Đề xuất (chưa áp dụng)", m["text"])
         self.assertIn("CAND-004", m["text"])
         self.assertEqual([self.snapshot(d) for d in runs], before)
+        with mock.patch.object(learn, "MOVES_SHOWN", 1):
+            self.assertIn("không liệt kê", learn.run(runs, self.base, self.f)[0]["text"])
 
     def test_no_proposal_without_a_usable_blind_test(self):
         self.assertEqual(learn.run(self.enough("insufficient"), self.base, self.f)[0]["state"], "wait")

@@ -20,6 +20,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import decisions
+import files
 import offer
 import office
 import plan
@@ -159,7 +160,7 @@ def outbox(run: Path) -> Path:
 def template(kind: str, lang: str, own: Path | None) -> str:
     """The user's own <kind>.<lang>.txt if there is one, else the built-in text. An unknown field is refused."""
     p = own / f"{kind}.{lang}.txt" if own else None
-    text = p.read_text(encoding="utf-8-sig") if p and p.exists() else TEMPLATES[(kind, lang)]
+    text = files.read_text(p) if p and p.exists() else TEMPLATES[(kind, lang)]
     unknown = sorted(set(_FIELD.findall(text)) - FIELDS)
     if unknown:
         raise ValueError(f"template {kind}.{lang} has unknown fields {unknown}; allowed: {sorted(FIELDS)}")

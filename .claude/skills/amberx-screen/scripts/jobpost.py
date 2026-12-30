@@ -18,6 +18,7 @@ from pathlib import Path
 
 import jdcheck
 import plan
+from files import read_json
 
 CHANNELS = ("linkedin", "jobboard", "social", "referral")
 MODES = {"onsite": ("Tại văn phòng", "On-site"), "hybrid": ("Kết hợp", "Hybrid"), "remote": ("Từ xa", "Remote")}
@@ -213,7 +214,7 @@ def run(run_dir: Path, company: str = "", today: dt.date | None = None) -> tuple
     jd_p = run_dir / "01-input" / "jd" / "jd.md"
     if not jd_p.exists():
         raise ValueError("no JD text yet: run `jdcheck` first")
-    post = json.loads(src.read_text(encoding="utf-8"))
+    post = read_json(src)
     found = check(post, jd_p.read_text(encoding="utf-8"), plan.load(run_dir).get("salary_band"), today)
     out = src.parent / "job-post"
     if any(lv == "block" for lv, _ in found):

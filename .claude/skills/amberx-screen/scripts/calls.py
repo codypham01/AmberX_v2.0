@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 
 import anonymize as an
+import files
 
 LOGISTICS = (("expected_salary", "Lương mong muốn"), ("notice_period", "Thời gian báo trước"),
              ("available_from", "Có thể đi làm từ"), ("motivation", "Lý do muốn đổi việc"),
@@ -75,7 +76,7 @@ def prepare(run: Path) -> list[tuple[str, str]]:
     vault = json.loads(vault_p.read_text(encoding="utf-8")) if vault_p.exists() else {}
     out = []
     for f in sorted((run / "01-input" / "calls").glob("CAND-*.md")):
-        cid, text = f.stem, f.read_text(encoding="utf-8-sig")
+        cid, text = f.stem, files.read_text(f)
         dst = masked_path(run, cid)
         if not is_filled(text):
             out.append((cid, "empty"))

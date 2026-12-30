@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from files import read_json
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 PATH = REPO / "amberx.local.json"
@@ -33,7 +35,7 @@ def load() -> dict:
     cfg = defaults()
     cfg.pop("_comment", None)
     if PATH.exists():
-        mine = json.loads(PATH.read_text(encoding="utf-8"))
+        mine = read_json(PATH)
         for k, v in mine.items():
             if isinstance(v, dict) and isinstance(cfg.get(k), dict):
                 cfg[k] = {**cfg[k], **v}

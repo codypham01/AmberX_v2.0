@@ -28,6 +28,8 @@ import zipfile
 import zlib
 from pathlib import Path
 
+import files
+
 TEXT_TYPES = {".pdf", ".docx", ".txt", ".md"}
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 CV_TYPES = TEXT_TYPES | IMAGE_TYPES
@@ -38,36 +40,74 @@ ZIP_TOTAL_MAX = 300 * 1024 * 1024  # bytes per ZIP, uncompressed
 OCR_MAX_PAGES = 10
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+LAYOUT_PARAS = 3  # a table cell with more paragraphs than this is page layout, not data
 S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 
 
 # ---------------------------------------------------------------- DOCX / XLSX (stdlib only)
 
 def _xml_paragraphs(xml: bytes) -> list[str]:
-    """Paragraph texts in document order; a table row becomes one 'cell | cell' line."""
-    root = ET.fromstring(xml)
-    out = []
+    """Paragraph texts in document order. A table row of data becomes one 'cell | cell' line; a table used to lay out
+    the page (columns of a CV) keeps its lines, one cell after the other. A text box comes right after the paragraph
+    that holds it."""
+    marks = {W + "tab": "\t", W + "br": "\n", W + "cr": "\n", W + "noBreakHyphen": "-"}
 
-    def para(p):
-        return "".join((t.text or "") if t.tag == W + "t" else "\t" if t.tag == W + "tab" else "\n"
-                       for t in p.iter() if t.tag in (W + "t", W + "tab", W + "br"))
-
-    def walk(el):
+    def children(el):
+        """Word stores a text box twice (new and old format) and keeps moved text at its old place: read each once."""
         for ch in el:
+            if ch.tag == MC + "AlternateContent":
+                one = ch.find(MC + "Choice")
+                yield from children(one if one is not None else ch)
+            elif ch.tag != W + "moveFrom":
+                yield ch
+
+    def para(p) -> list[str]:
+        text, boxes = [], []
+
+        def inline(el):
+            for ch in children(el):
+                if ch.tag == W + "txbxContent":
+                    boxes.extend(blocks(ch))
+                elif ch.tag == W + "t":
+                    text.append(ch.text or "")
+                elif ch.tag in marks:
+                    text.append(marks[ch.tag])
+                else:
+                    inline(ch)
+        inline(p)
+        own = "".join(text)
+        return ([own] if own.strip() or not boxes else []) + boxes
+
+    def find(el, tag):
+        """Rows of this table, or cells of this row, also inside a content control; never those of a nested table."""
+        for ch in children(el):
+            if ch.tag == tag:
+                yield ch
+            elif ch.tag not in (W + "tbl", W + "tc", W + "p"):
+                yield from find(ch, tag)
+
+    def blocks(el) -> list[str]:
+        out = []
+        for ch in children(el):
             if ch.tag == W + "p":
-                out.append(para(ch))
+                out += para(ch)
             elif ch.tag == W + "tbl":
-                for tr in ch.iter(W + "tr"):
+                for tr in find(ch, W + "tr"):
                     cells = []
-                    for tc in tr.findall(W + "tc"):
-                        txt = " ".join(para(p) for p in tc.iter(W + "p")).strip()
-                        if txt and txt not in cells:  # merged cells repeat their text
-                            cells.append(txt)
-                    out.append(" | ".join(cells))
+                    for tc in find(tr, W + "tc"):
+                        lines = [ln for ln in blocks(tc) if ln.strip()]
+                        if lines and lines not in cells:  # merged cells repeat their text
+                            cells.append(lines)
+                    if any(len(c) > (LAYOUT_PARAS if "".join(out).strip() else 1) for c in cells):  # the first row often is a letterhead
+                        out += [ln for c in cells for ln in c]
+                    else:
+                        out.append(" | ".join(" ".join(c).strip() for c in cells))
             else:
-                walk(ch)
-    walk(root)
-    return out
+                out += blocks(ch)
+        return out
+
+    return blocks(ET.fromstring(xml))
 
 
 def docx_text(data: bytes) -> str:
@@ -200,7 +240,7 @@ def pdf_text(data: bytes) -> str:
 
 def extract_text(data: bytes, ext: str) -> str:
     if ext in (".txt", ".md"):
-        return data.decode("utf-8-sig", errors="replace")
+        return files.decode(data)
     if ext == ".docx":
         return docx_text(data)
     if ext == ".xlsx":
@@ -281,7 +321,7 @@ def ingest_cvs(run: Path, cfg: dict | None = None) -> list[dict]:
     by_src = {v.get("source_file"): k for k, v in vault.items() if v.get("source_file")}
     next_n = max([int(k.split("-")[1]) for k in vault] + [0]) + 1
 
-    results = []
+    results, texts = [], {}
     for key, ext, read in iter_sources(raw):
         if read is None or ext not in CV_TYPES:
             status = {".zip": "read_failed", "too_large": "too_large", "unsafe_path": "unsafe_path",
@@ -316,6 +356,8 @@ def ingest_cvs(run: Path, cfg: dict | None = None) -> list[dict]:
         vault[cid]["ingest"] = {"status": status, "source_type": stype, "method": method, "chars": len(text)}
         if status == "ok":
             (out / f"{cid}.md").write_text(text, encoding="utf-8")
+            twin = texts.setdefault(" ".join(text.split()), cid)  # the same CV sent twice, whatever the file is called
+            rec = rec if twin == cid else {**rec, "same_as": twin}
         else:
             (out / f"{cid}.md").unlink(missing_ok=True)
         results.append({**rec, "status": status, "method": method, "chars": len(text)})

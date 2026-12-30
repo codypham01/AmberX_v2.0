@@ -18,6 +18,7 @@ from pathlib import Path
 import anonymize as pii
 import calls
 import labels
+from files import read_json
 
 ROOT: Path
 CFG: dict
@@ -39,13 +40,6 @@ FAILURE_ACTIONS = {"hard_reject", "score_penalty", "warning_only"}
 UNKNOWN_POLICIES = {"neutral_partial": None, "zero": "zero", "exclude_and_renormalize": "exclude"}
 OPS = {">=": operator.ge, ">": operator.gt, "==": operator.eq}
 YEARS_SOURCES = {"dates", "summary_statement_only", "none"}
-
-
-def read_json(p: Path):
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise SystemExit(f"{p.name}: không đọc được, sai cú pháp JSON ở dòng {e.lineno}, cột {e.colno}")
 
 
 def load(run_dir: Path):

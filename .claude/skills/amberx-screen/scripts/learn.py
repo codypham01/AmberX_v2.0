@@ -26,6 +26,7 @@ import blindtest
 import decisions as dec
 import formula as fm
 import recruiting as rec
+from files import read_json
 import score
 from labels import say
 
@@ -33,6 +34,7 @@ from labels import say
 NEED = {"decisions": 30, "runs": 3, "per_side": 2, "blind": 1}
 MIN_GAIN = 0.02      # agreement gained on requisitions that did not help pick the change
 MAX_WORSE = 0.25     # share of requisitions a change may make worse
+MOVES_SHOWN = 15     # rows of the before / after ranking, the biggest moves first
 MIN_HELPED = 0.5     # share it must make better, so one lucky requisition is not enough
 # One step each. Only numbers of the formula: locked rules, criteria and weights are out of reach.
 STEPS = [{"unknown.neutral_value": 10}, {"matched.base": 5, "matched.max_bonus": -5}, {"matched.full_bonus_at_excess_ratio": 0.5},
@@ -64,7 +66,7 @@ def read(run: Path) -> dict | None:
         log[r["candidate_id"]].append(r)
     if not rp.exists() or not cp.exists() or not log:
         return None
-    cfg, outs = json.loads(cp.read_text(encoding="utf-8")), dec.outcomes(run)
+    cfg, outs = read_json(cp), dec.outcomes(run)
     scores = {}
     for r in json.loads(rp.read_text(encoding="utf-8")):
         p = run / "06-output" / "scores" / f"{r['candidate_id']}.score.json"
@@ -257,8 +259,11 @@ def tables(rows: list[dict], prop: dict, f: dict) -> list[tuple[str, list[list],
                     f"tăng {100 * prop['held_out']:.0f} điểm phần trăm; {pct(prop['worse'])} số vị trí bị kém đi. Công thức dùng chung cho mọi vị trí, "
                     "không riêng loại này. Bạn đồng ý thì mới lưu; lúc nào cũng quay lại công thức cũ được."))
         if prop["moves"]:
+            moves = sorted(prop["moves"], key=lambda m: -abs(m[4] - m[5]))
+            more = f" Còn {len(moves) - MOVES_SHOWN} người thay đổi ít hơn, không liệt kê." if len(moves) > MOVES_SHOWN else ""
             out.append(("Thứ hạng thay đổi nếu áp dụng", [["Vị trí", "Ứng viên", "Điểm", "Điểm mới", "Hạng", "Hạng mới"]] +
-                        [[a, c, n(x), n(y), k, m] for a, c, x, y, k, m in prop["moves"]], "Xếp theo điểm, chưa tính các luật xếp hạng khác."))
+                        [[a, c, n(x), n(y), k, m] for a, c, x, y, k, m in moves[:MOVES_SHOWN]],
+                        "Người thay đổi nhiều nhất ở trên. Xếp theo điểm, chưa tính các luật xếp hạng khác." + more))
     else:
         out.append(("Đề xuất", [["Kết luận"], [prop.get("why") or "Chưa đề xuất gì vì chưa đủ dữ liệu. Công thức giữ nguyên."]], f"Công thức đang dùng: {f['label']} ({fm.ref_of(f)})."))
     return out
