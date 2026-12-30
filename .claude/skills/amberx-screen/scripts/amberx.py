@@ -426,7 +426,7 @@ def cmd_calls(args):
         p = calls.raw_path(d, cid)
         if not p.exists():
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(calls.sheet(cid, export.questions_for(known[cid], export.L["vi"])), encoding="utf-8")
+            p.write_text(calls.sheet(cid, export.questions_for(known[cid], export.L["vi"], one_line=False)), encoding="utf-8")
             made.append(cid)
     if made:
         print(f"New call sheets in {d / '01-input' / 'calls'}: {', '.join(made)}")

@@ -38,13 +38,20 @@ OPS = {">=": operator.ge, ">": operator.gt, "==": operator.eq}
 YEARS_SOURCES = {"dates", "summary_statement_only", "none"}
 
 
+def read_json(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{p.name}: không đọc được, sai cú pháp JSON ở dòng {e.lineno}, cột {e.colno}")
+
+
 def load(run_dir: Path):
     """Point the engine at one run folder (same layout as 07-Pilot-Test-Run)."""
     global ROOT, CFG, PROFILES, OUT_SCORES, OUT_REPORT, VAULT_NAMES
     ROOT = Path(run_dir)
-    CFG = json.loads((ROOT / "03-config" / "requisition.json").read_text(encoding="utf-8"))
+    CFG = read_json(ROOT / "03-config" / "requisition.json")
     pp = ROOT / "02-anonymized" / "parsed_profiles.json"
-    PROFILES = json.loads(pp.read_text(encoding="utf-8")) if pp.exists() else {}
+    PROFILES = read_json(pp) if pp.exists() else {}
     OUT_SCORES = ROOT / "06-output" / "scores"
     OUT_REPORT = ROOT / "07-report"
     vp = ROOT / "01-input" / "identity_vault.json"
@@ -68,6 +75,16 @@ def number(x) -> bool:
 
 def check_config(require_approval: bool = True) -> list:
     """Problems with requisition.json that must block scoring. Empty list = OK."""
+    if not isinstance(CFG, dict):
+        return ["file phải là một object"]
+    for k, need in (("criteria", "criterion_id"), ("mandatory_rules", "mandatory_rule_id")):
+        rows = CFG.get(k) or []
+        if not isinstance(rows, list) or not all(isinstance(x, dict) and isinstance(x.get(need), str) for x in rows):
+            return [f"{k} phải là danh sách, mỗi mục có {need}"]
+    if any(not isinstance(r.get("condition") or {}, dict) for r in CFG.get("mandatory_rules") or []):
+        return ["mandatory_rules: condition phải là một object"]
+    if any(not isinstance(CFG.get(k) or {}, dict) for k in ("band_thresholds", "approval")):
+        return ["band_thresholds và approval phải là object"]
     errs = []
     crits = CFG.get("criteria") or []
     ids = [c.get("criterion_id") for c in crits]
@@ -118,10 +135,15 @@ def check_config(require_approval: bool = True) -> list:
 
 
 def check_profile(cid: str) -> list:
-    p = PROFILES.get(cid)
+    p = PROFILES.get(cid) if isinstance(PROFILES, dict) else None
     if p is None:
         return ["thiếu mục trong parsed_profiles.json"]
+    if not isinstance(p, dict):
+        return ["hồ sơ phải là một object"]
     errs = []
+    skills = p.get("skills_normalized")
+    if skills is not None and (not isinstance(skills, list) or not all(isinstance(s, str) for s in skills)):
+        errs.append("skills_normalized phải là danh sách chữ")
     pc = p.get("parse_confidence")
     if not isinstance(pc, (int, float)) or not 0 <= pc <= 1:
         errs.append("parse_confidence phải là số từ 0 đến 1")
@@ -187,6 +209,12 @@ def shape_problem(a: dict) -> str | None:
         for x in a[k]:
             if any(not isinstance(x.get(f), str) for f in fields) or x.get("provenance", "missing") not in PROVS or x.get("status", "met") not in RULE_ST_VI:
                 return f"{k}: cần {', '.join(fields)} đúng giá trị cho phép"
+    for c in a["criterion_assessments"]:
+        for ev in c["evidence"]:
+            if not isinstance(ev.get("quote"), str) or ev.get("provenance") not in PROVS:
+                return f"{c['criterion_id']}: mỗi bằng chứng cần quote và provenance ({', '.join(sorted(PROVS))})"
+            if not isinstance(ev.get("location_hint"), str):  # only says where to look
+                ev["location_hint"] = "Không ghi vị trí"
     if a.get("recommendation") not in REC_VI or a.get("model_confidence") not in LEVEL_VI or not isinstance(a.get("recommendation_rationale"), str):
         return f"recommendation ({', '.join(REC_VI)}), recommendation_rationale hoặc model_confidence ({', '.join(LEVEL_VI)}) sai"
     return None
@@ -780,7 +808,7 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
         try:
             raw = json.loads(f.read_text(encoding="utf-8"))
             analysis, log = validate(raw, ai_cv)
-        except (KeyError, TypeError, ValueError) as e:
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
             analysis, log = None, [f"V2 schema_failed: {type(e).__name__} {e}"]
         val_logs[cid] = log
         if analysis is None:
@@ -795,6 +823,8 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
             continue
         try:
             merged = merge_call(cid, analysis, prof, log)
+            if merged:
+                compute(cid, merged[0], merged[1])
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             problems.append(f"{cid}: cuộc gọi không dùng được, chấm theo CV: {e}")
             merged = None

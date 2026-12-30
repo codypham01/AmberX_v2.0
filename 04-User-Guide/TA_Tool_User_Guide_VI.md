@@ -1,6 +1,6 @@
 # Công cụ Chấm điểm & Phân tích Ứng viên TA
 
-## Hướng dẫn sử dụng dành cho Nhà tuyển dụng
+**Hướng dẫn sử dụng dành cho Nhà tuyển dụng**
 
 **Phiên bản 1.0 — MVP một người dùng** · Dành cho: bất kỳ ai đang trực tiếp sàng lọc hôm nay, dùng một tài khoản có toàn quyền
 
@@ -8,7 +8,7 @@
 
 ---
 
-# 1. Công cụ này làm gì
+## 1. Công cụ này làm gì
 
 Bạn tải lên **một bản Mô tả công việc (JD)** và **bao nhiêu CV tùy ý**. Công cụ đọc từng CV, đối chiếu với các tiêu chí bạn thiết lập, rồi chấm cho mỗi ứng viên một điểm số mà bạn có thể giải thích được — kèm theo bằng chứng cụ thể.
 
@@ -22,7 +22,7 @@ Công cụ cũng lưu lại toàn bộ hoạt động sàng lọc, nên bạn c�
 
 ---
 
-# 2. Bản rút gọn trong 5 phút
+## 2. Bản rút gọn trong 5 phút
 
 ```text
 1.  Tạo vị trí tuyển dụng và tải JD lên        (một lần cho mỗi vị trí)
@@ -36,7 +36,7 @@ Sau đó, khi quy trình tiến triển, hãy ghi nhận kết quả — phỏng
 
 ---
 
-# 3. Bước 1 — Tạo vị trí tuyển dụng và tải JD lên
+## 3. Bước 1 — Tạo vị trí tuyển dụng và tải JD lên
 
 | Bạn làm | Ghi chú |
 |---|---|
@@ -66,7 +66,7 @@ Kiểm tra JD chỉ là gợi ý. Nó không bao giờ chặn bạn và không b
 
 ---
 
-# 4. Bước 2 — Đặt tiêu chí và trọng số
+## 4. Bước 2 — Đặt tiêu chí và trọng số
 
 Công cụ đề xuất tiêu chí từ JD. Việc của bạn là kiểm tra lại và quyết định điều gì quan trọng nhất.
 
@@ -96,7 +96,7 @@ Kỹ năng mềm              5%
 
 ---
 
-# 5. Bước 3 — Thêm CV
+## 5. Bước 3 — Thêm CV
 
 Bốn cách, dùng được bất cứ lúc nào:
 
@@ -130,7 +130,7 @@ Hãy xem bảng tóm tắt này rồi xác nhận. Không có gì được tải
 
 ---
 
-# 6. Bước 4 — Bước kiểm tra quyền riêng tư
+## 6. Bước 4 — Bước kiểm tra quyền riêng tư
 
 Bước này diễn ra tự động. Bạn không phải làm gì — nhưng nên biết nó làm gì.
 
@@ -157,7 +157,7 @@ Bạn có thể loại ứng viên đó, sửa file gốc rồi tải lại, ho�
 
 ---
 
-# 7. Bước 5 — Chạy phân tích
+## 7. Bước 5 — Chạy phân tích
 
 | Nếu bạn có | Bạn làm | Thời gian |
 |---|---|---|
@@ -180,7 +180,7 @@ Mọi trường hợp thất bại vẫn hiện ra kèm lý do và nút thử l�
 
 ---
 
-# 8. Bước 6 — Đọc kết quả
+## 8. Bước 6 — Đọc kết quả
 
 Mỗi ứng viên hiển thị **bốn con số đi cùng nhau**. Chỉ đọc con số đầu tiên là lỗi phổ biến nhất.
 
@@ -231,7 +231,7 @@ Mục này liệt kê hai loại:
 
 ---
 
-# 9. Bước 7 — So sánh và quyết định
+## 9. Bước 7 — So sánh và quyết định
 
 | Thao tác | Kết quả |
 |---|---|
@@ -252,7 +252,7 @@ Xem ứng viên thật thường là lúc bạn nhận ra một trọng số ch�
 
 ---
 
-# 10. Bước 8 — Ghi nhận kết quả thực tế
+## 10. Bước 8 — Ghi nhận kết quả thực tế
 
 Đây là bước hay bị bỏ qua nhất, và cũng là bước làm cho báo cáo hoạt động được.
 
@@ -266,7 +266,7 @@ Công cụ tự ghi nhận "đã nhận CV" và "đã sàng lọc". **Phần cò
 
 ---
 
-# 11. Bước 9 — Báo cáo của bạn
+## 11. Bước 9 — Báo cáo của bạn
 
 Cùng một nguồn dữ liệu, bốn khung thời gian:
 
@@ -329,7 +329,7 @@ Trang này không bao giờ thay đổi điểm của ứng viên và không bao
 
 ---
 
-# 12. Các thông báo thường gặp
+## 12. Các thông báo thường gặp
 
 | Thông báo | Nghĩa là | Bạn nên làm |
 |---|---|---|
@@ -344,7 +344,7 @@ Trang này không bao giờ thay đổi điểm của ứng viên và không bao
 
 ---
 
-# 13. Những điều công cụ này không bao giờ làm
+## 13. Những điều công cụ này không bao giờ làm
 
 | Không bao giờ | Vì sao quan trọng |
 |---|---|
@@ -360,7 +360,7 @@ Trang này không bao giờ thay đổi điểm của ứng viên và không bao
 
 ---
 
-# 14. Giải đáp nhanh
+## 14. Giải đáp nhanh
 
 **Tôi có phải tải JD lên lại cho từng CV không?**
 Không. Mỗi vị trí chỉ một lần. Mọi CV thêm vào đều được đối chiếu với JD đó.

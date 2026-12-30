@@ -55,6 +55,38 @@ class Run(unittest.TestCase):
                 self.assertEqual(sorted(ranking), ["CAND-002", "CAND-003", "CAND-004", "CAND-005"])
                 self.assertTrue(problems[0].startswith("CAND-001: ai_failed"))
 
+    def test_a_wrong_type_never_stops_the_run(self):
+        a = "04-ai-analysis/CAND-001.json"
+        for name, change in {"quote without a source": lambda x: x["criterion_assessments"][0]["evidence"][0].pop("provenance"),
+                             "quote as text": lambda x: x["criterion_assessments"][0].update(evidence=["abc"]),
+                             "assessments as text": lambda x: x.update(criterion_assessments="abc")}.items():
+            good = (self.run_dir / a).read_text(encoding="utf-8")
+            with self.subTest(name):
+                self.edit(a, change)
+                ranking, problems = self.score()
+                self.assertEqual(len(ranking), 4)
+                self.assertTrue(problems[0].startswith("CAND-001: ai_failed"))
+            (self.run_dir / a).write_text(good, encoding="utf-8")
+        self.edit("02-anonymized/parsed_profiles.json", lambda x: x.update({"CAND-002": "abc"}))
+        self.assertEqual(len(self.score()[0]), 4)
+        for change in (lambda x: x.update(criteria="abc"), lambda x: x["criteria"].append(None), lambda x: x.update(mandatory_rules="abc"),
+                       lambda x: x["mandatory_rules"][0].update(condition="abc")):
+            good = (self.run_dir / "03-config/requisition.json").read_text(encoding="utf-8")
+            with self.subTest("requisition"):
+                self.edit("03-config/requisition.json", change)
+                ranking, problems = self.score()
+                self.assertFalse(ranking)
+                self.assertTrue(problems[0].startswith("requisition.json:"))
+            (self.run_dir / "03-config/requisition.json").write_text(good, encoding="utf-8")
+        (self.run_dir / "03-config/requisition.json").write_text("{ oops", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "requisition.json.*dòng 1"):
+            self.score()
+
+    def test_a_missing_location_is_not_a_failure(self):
+        self.edit("04-ai-analysis/CAND-001.json", lambda x: x["criterion_assessments"][0]["evidence"][0].pop("location_hint"))
+        ranking, problems = self.score()
+        self.assertEqual((len(ranking), problems), (5, []))
+
     def test_an_empty_quote_is_not_evidence(self):
         def empty(a):
             c = next(x for x in a["criterion_assessments"] if x["criterion_id"] == "crit_education")

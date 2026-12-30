@@ -89,8 +89,9 @@ def collect(run: Path) -> dict:
             "log": dec.read_all(run), "run": run}
 
 
-def questions_for(c: dict, t: dict) -> list[str]:
-    qs, seen = [], set()
+def questions_for(c: dict, t: dict, one_line: bool = True) -> list[str]:
+    """`one_line`: criteria the CV says nothing about share one question. A sheet with a box per answer wants them apart."""
+    qs, seen, gaps = [], set(), []
     done = set((c["score"].get("call") or {}).get("resolved_why_not") or [])  # answered on the screening call
     for i, w in enumerate(c["analysis"].get("why_not_items") or []):
         if i in done:
@@ -103,7 +104,8 @@ def questions_for(c: dict, t: dict) -> list[str]:
             seen.add(m.get("description"))
     for b in c["score"].get("breakdown") or []:
         if b.get("match_state") in ("unknown", "missing") and b.get("name") not in seen:
-            qs.append(f"{t['crit_q']} {b.get('name')} ({t['crit_q_tail']}).")
+            gaps.append(b.get("name"))
+    qs += [f"{t['crit_q']} {x} ({t['crit_q_tail']})." for x in ([", ".join(gaps)] if one_line and gaps else gaps)]
     for x in c["score"].get("logistics") or []:
         if x["match_state"] != "matched":
             qs.insert(0, f"{t['ask_first']}: {x['name']}. {x['assessment']}")
@@ -194,7 +196,7 @@ def write_xlsx(data: dict, path: Path, t: dict, lang: str) -> bool:
         rows.append([c["rank"], c["id"], s["overall_score"], span(s, lang), tag(s, lang), s["confidence_score"],
                      s.get("known_criteria"), say("mandatory", s["mandatory_status"], lang), say("decision", d.get("decision"), lang),
                      say("stage", d.get("stage"), lang), d.get("reason", ""), s.get("evidence_coverage_pct"), *(by.get(n) for n in crits)])
-    office.add_sheet(wb, names[0], rows, [7, 12, 11, 13, 17, 9, 11, 16, 16, 13, 36, 14] + [13] * len(crits), tones=tone, bars=(t["score"], *crits))
+    office.add_sheet(wb, names[0], rows, [7, 15, 11, 13, 17, 9, 11, 16, 16, 13, 36, 14] + [13] * len(crits), tones=tone, bars=(t["score"], *crits))
 
     rows = [[t["cand"], t["crit"], t["weight"], t["state"], t["source"], t["raw"], t["contrib"], t["assess"], t["quotes"]]]
     for c in data["cands"]:

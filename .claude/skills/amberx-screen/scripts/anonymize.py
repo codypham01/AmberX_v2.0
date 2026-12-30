@@ -24,7 +24,7 @@ from pathlib import Path
 EMAIL = re.compile(r"[\w.+-]+[ \t]?@+[ \t]?[\w-]+\.[\w.-]+|[\w.+-]+\s?[(\[]\s?at\s?[)\]]\s?[\w-]+(?:\.|\s?[(\[]\s?dot\s?[)\]]\s?)[\w.-]+", re.I)
 # Any grouping: 0912 34 56 78, 0912.345.678, (+84) 912-345-678, 84912345678, +1 415 555 0100.
 _SEP = r"[ \t\u00a0.\-–()]*"
-PHONE = re.compile(rf"(?<![\d.,/])\(?(?:(?:\+?84|0){_SEP}\d(?:{_SEP}\d){{7,9}}|\+\d(?:{_SEP}\d){{8,13}})(?!\d)")
+PHONE = re.compile(rf"(?<![\d.,/])\(?(?:(?:(?:\+|00)?84{_SEP}\d|0{_SEP}[1-9])(?:{_SEP}\d){{7,9}}|\+\d(?:{_SEP}\d){{8,13}})(?!\d)")
 _DIGIT_WORD = r"(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)"
 PHONE_OTHER = re.compile(rf"(?<![\d/])0\d{{2,3}}/\d{{3}}/\d{{3,4}}(?![\d/])|"  # 0987/654/321
                          rf"\b{_DIGIT_WORD}(?:[ \t,.\-]+{_DIGIT_WORD}){{3,}}(?:[ \t.\-]*\d)*\b", re.I)  # spelled out
@@ -85,12 +85,24 @@ INLINE_RULES = [
     ("date_of_birth", re.compile(r"(?<![\d\-–])(?<!\d\s)\b(?:1[6-9]|[2-7]\d)\s*(?:tu[ổo]i\b|years?[\s-]+old\b|yrs?\s+old\b|y/o\b|y\.\s?o\b\.?)|"
                                  r"\b(?:tu[ổo]i|aged?)\s*[:|]?\s*[1-7]\d\b(?!\s*[-–%\d])", re.I), "[AGE REDACTED]"),
     ("protected_attribute", re.compile(r"\b(?:gi[ớo]i\s+t[íi]nh|gender|sex)\s*[:|\-]?\s*(?:nam|n[ữu]|male|female|kh[áa]c|other)\b", re.I), "[REDACTED]"),
-    ("marital_status", re.compile(r"\b(?:(?:đã|da|chưa|chua)\s+(?:kết\s+hôn|ket\s+hon|lập\s+gia\s+đình|lap\s+gia\s+dinh|có\s+(?:gia\s+đình|con)\b)|"
+    ("marital_status", re.compile(r"\b(?:(?:đã|da|chưa|chua)\s+(?:kết\s+hôn|ket\s+hon|lập\s+gia\s+đình|lap\s+gia\s+dinh|có\s+(?:gia\s+đình|con)\b)(?:\s*(?:và|,|-|–)?\s*(?:có\s+)?(?:\d|một|hai|ba|bốn)\s+(?:con|bé|cháu)\b)?|"
                                   r"độc\s+thân|doc\s+than|(?:đã\s+)?ly\s+hôn|có\s+(?:vợ|chồng)(?:\s*(?:và|,)?\s*\d+\s+(?:con|bé))?\b|"
                                   r"có\s+(?:\d+|một|hai|ba)\s+(?:con|bé|cháu)\b|(?:mẹ|bố|ba|cha)\s+của\s+(?:\w+\s+)?(?:con|bé|cháu)\b|đang\s+nuôi\s+con\b|(?:đang\s+)?mang\s+thai\b|"
+                                  r"married\s+with\s+(?:\w+\s+)?(?:child|children|kids?)\b|(?:mother|father|mom|mum|dad)\s+of\s+(?:\d|one|two|three|four)\b|"
+                                  r"single\s+(?:mom|mum|mother|dad|father|parent)\b(?:,?\s*(?:\d|one|two|three)\s+(?:child|children|kids?)\b)?|(?:đang\s+)?mang\s+bầu\b|"
                                   r"(?:un)?married\b(?=\s*(?:$|[,;|.)/•\-–]|with\s+(?:\w+\s+)?(?:child|children|kids?)\b))|divorced|"
                                   r"(?:status|tình\s+trạng)\s*[:|\-]\s*(?:single|married|engaged|độc\s+thân)|"
                                   r"(?:marital\s+status|(?:tình\s+trạng\s+)?hôn\s+nhân(?:\s+gia\s+đình)?)\s*[:|\-]?\s*(?!\[)\w+)", re.I), "[REDACTED]"),
+    # A person's own leave or birth, not HR work on it: "xử lý chế độ thai sản" stays
+    ("marital_status", re.compile(r"^\W*(?:(?:đang|đã|tạm)\s+)?nghỉ\s+(?:chế\s+độ\s+)?(?:thai\s+sản|sinh(?:\s+(?:con|em)\b|\s*$))|"
+                                  r"\b(?:(?:đang|đã|tạm|tôi|mình)\s+nghỉ|sau(?:\s+khi)?(?:\s+nghỉ)?)\s+(?:chế\s+độ\s+)?thai\s+sản|\bđể\s+sinh\s+(?:con|em\s+bé)\b|"
+                                  r"(?:^\W*|\b(?:on|took|after|my)\s+)(?:maternity|paternity|parental)\s+leave\b|"
+                                  r"(?<=career\sbreak)\W+(?:for\s+)?(?:childcare|child\s+care|family|maternity|caring)\b", re.I), " [REDACTED]"),
+    ("protected_attribute", re.compile(r"\bphái\s+(?:nam|nữ)\b|\bnhóm\s+máu\s+(?:AB|[ABO])\b[+-]?|\bngười\s+(?:tày|nùng|mường|khmer|h['’]?mông|ê\s+đê|gia\s+rai|chăm)\b", re.I), "[REDACTED]"),
+    ("religion", re.compile(r"\bđạo\s+(?:phật|thiên\s+chúa|công\s+giáo|tin\s+lành|cao\s+đài|h[oò][aà]\s+hảo|hồi)\b", re.I), "[REDACTED]"),
+    ("date_of_birth", re.compile(r"\bsinh\s+ngày\b[^,;|\[]{0,40}\b(?:19|20)\d{2}\b", re.I), "[DOB REDACTED]"),
+    ("social_url", re.compile(r"\b(?:fb|facebook|insta(?:gram)?|ig|tiktok|telegram|twitter|threads)\s+@[\w.]{3,}", re.I), "[CONTACT REDACTED]"),
+    ("email", re.compile(r"\b[\w.+-]{3,}\s+at\s+[\w-]+\s+dot\s+(?:com|vn|net|org|edu)\b(?:\s+dot\s+vn\b)?", re.I), "[EMAIL REDACTED]"),
     ("protected_attribute", re.compile(r"\b(?:cao\s+)?1\s?m\s?[4-9]\d\b|\bnặng\s+\d{2}\s?kg\b|\bsức\s+kho[ẻe]\s+(?:tốt|loại)\b|\bsức\s+khỏe\s+(?:tốt|loại)\b", re.I), "[REDACTED]"),
     ("religion", re.compile(r"\btheo\s+đạo\s+\w+(?:\s+(?:chúa|giáo|lành|đài|hảo))?|\b(?:tôn\s+giáo|religion)\s*[:|\-]?\s*(?:không|none|phật\s+giáo|công\s+giáo|thiên\s+chúa(?:\s+giáo)?|tin\s+lành|"
                             r"cao\s+đài|hoà\s+hảo|hòa\s+hảo|buddhis[mt]|catholic|christian|muslim|islam)\b", re.I), "[REDACTED]"),
@@ -109,8 +121,9 @@ _SEGMENT = re.compile(r"\s*(?:[|•·;,/]|\s[-–]\s)\s*")
 _BARE_ATTR = re.compile(r"^(?:nam|n[ữu]|male|female|single|married|độc thân)$", re.I)
 _FULL_DATE = re.compile(r"(?<![\d/])\d{1,2}[/.\-]\d{1,2}[/.\-](?:(?:19|20)\d{2}|\d{2})(?!\d)")
 _HEADER_AGE = re.compile(r"(?<![\w-])[2-6]\dt(?!\w)", re.I)  # "32t"
+_NAME_YEAR = re.compile(r"^(\W*[^\d(]{3,45})\((?:19[5-9]\d|200\d)\)(?=\W*$)")  # "Trần Văn An (1991)"
 _BIRTH_YEAR = re.compile(r"^(?:19[5-9]\d|200\d)$")
-_STREET = re.compile(r"\b(?:căn hộ|chung cư|ktx|ký túc xá|phòng|toà|tòa|apartment|apt\.?|block|lô)\s+[A-Z]{0,2}\d[\w.\-]*|"
+_STREET = re.compile(r"\b(?:căn hộ|chung cư|ktx|ký túc xá|phòng|toà|tòa|apartment|apt\.?|block|lô|tầng|tháp)\s+[A-Z]{0,2}\d[\w.\-]*|"
                      r"\d.*\b(?:đường|phố|phường|quận|huyện|ngõ|ngách|hẻm|số nhà|street|road|ward|district|st\.|[PQ]\.?\s?\d{1,2})\b|"
                      r"\b(?:đường|phố|phường|quận|ngõ|hẻm|số nhà)\b.*\d", re.I)
 _ADDRESS_NO_COLON = re.compile(r"^\s*(?:[-*•]\s*)?(?:địa\s+chỉ|dia\s+chi|address|chỗ\s+ở(?:\s+hiện\s+tại)?)\s+(?!email)(?=\S)", re.I)
@@ -172,6 +185,9 @@ def mask_inline(line: str, bump, header: bool = False) -> str:
                 segs[i] = generalize_address(seg)
                 bump("exact_address")
         line = " | ".join(segs)
+    line, n = _NAME_YEAR.subn(r"\1[DOB REDACTED]", line)
+    if n:
+        bump("date_of_birth", n)
     line, n = _HEADER_AGE.subn("[AGE REDACTED]", line)
     if n:
         bump("date_of_birth", n)
@@ -212,7 +228,7 @@ def mask_contacts(body: str, bump) -> str:
 
 def name_regex(name: str) -> re.Pattern:
     """Every variant of the name as whole words, any spacing between the parts."""
-    alts = [r"[ \t\u00a0]+".join(map(re.escape, v.split())) for v in name_variants(name)]
+    alts = [r"[ \t\u00a0._\-]+".join(map(re.escape, v.split())) for v in name_variants(name)]  # also "Oanh.Phan", "phan_kim_oanh"
     toks = name.split()
     if len(toks) >= 2:  # initials: "Le Q. Huy", "L.Q. Huy", "Q.Huy", "Huy L."
         given = "(?:" + "|".join({re.escape(toks[-1]), re.escape(strip_accents(toks[-1]))}) + ")"
@@ -221,6 +237,10 @@ def name_regex(name: str) -> re.Pattern:
         gap = r"[ \t\u00a0]*"
         alts.append(gap.join(ini) + gap + given)
         alts.append(re.escape(strip_accents(toks[-2][0])) + r"\.[ \t]*" + given)
+        family = sorted({toks[0], strip_accents(toks[0])})
+        pairs = [(f, g) for f in family for g in sorted({toks[-1], strip_accents(toks[-1])})]
+        # "Phan Oanh": capitals required, or "Đỗ … Long" would also hide "do long"
+        alts.append("(?-i:" + "|".join(re.escape(t(f)) + r"[ \t]+" + re.escape(t(g)) for f, g in pairs for t in (str.title, str.upper)) + ")")
         alts.append(given + r"[ \t]+" + re.escape(strip_accents(toks[0][0])) + r"\.")
     return re.compile(r"(?<![^\W\d_])(?:" + "|".join(alts) + r")(?![^\W\d_])", re.I)
 
@@ -283,6 +303,7 @@ def name_variants(name: str) -> list[str]:
         vs.add(" ".join(toks[1:] + [toks[0]]))        # Minh Khoa Nguyễn
     if len(toks) >= 3:
         vs.add(" ".join(toks[-2:]))                   # Minh Khoa
+        vs.add(" ".join([toks[0]] + toks[-2:]))       # Phan Kim Oanh, of Phan Thị Kim Oanh
         vs.add("".join(toks))                         # NguyenMinhKhoa, as in a handle or file name
         vs.add("".join([toks[-1]] + toks[:-1]))
     vs |= {strip_accents(v) for v in list(vs)}
@@ -437,7 +458,7 @@ def privacy_gate(body: str, name: str | None) -> list[str]:
 SUSPICIOUS = [
     ("phone_or_id", re.compile(r"(?<![\d/])\d(?:[ .\-()]?\d){8,14}(?!\d)")),
     ("birth_or_age", re.compile(r"\bsinh\b.{0,12}\b(?:19|20)\d\d\b|\bthế hệ \dx\b|\bsinh năm\b|\bnăm sinh\b|\btuổi\b|\bborn\b|\byears old\b", re.I)),
-    ("family_or_gender", re.compile(r"\bkết hôn\b|\bgia đình\b|\bgiới tính\b|\bvợ\b|\bchồng\b|\bcon nhỏ\b|\bcủa \w+ bé\b|\bmarital\b|\bgender\b", re.I)),
+    ("family_or_gender", re.compile(r"\bkết hôn\b|\bgia đình\b|\bgiới tính\b|\bvợ\b|\bchồng\b|\bcon nhỏ\b|\bcủa \w+ bé\b|\bmarital\b|\bgender\b|\bthai sản\b|\b(?:mater|pater)nity\b", re.I)),
     ("address", re.compile(r"\bđịa chỉ\b|\bsố nhà\b|\bphường\b|\bngõ\b|\bhẻm\b", re.I)),
 ]
 _YEARS_ONLY = re.compile(r"^(?:(?:19|20)\d\d[ .\-()]*)+$")

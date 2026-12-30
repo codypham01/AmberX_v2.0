@@ -1,6 +1,6 @@
 # TA Candidate Scoring & Analytics Tool
 
-## User Guide for Recruiters
+**User Guide for Recruiters**
 
 **Version 1.0 — Single-user MVP** · For: whoever is running screening today, on one account with full access
 
@@ -8,7 +8,7 @@
 
 ---
 
-# 1. What this tool does
+## 1. What this tool does
 
 You upload **one Job Description** and **as many CVs as you like**. The tool reads every CV, compares it against the criteria you set, and gives each candidate a score you can explain — with the evidence behind it.
 
@@ -22,7 +22,7 @@ It also keeps a record of everything you screen, so you get performance reports 
 
 ---
 
-# 2. The five-minute version
+## 2. The five-minute version
 
 ```text
 1.  Create a requisition and upload the JD          (once per role)
@@ -36,7 +36,7 @@ Then, as the process moves on, record what happened — interview, offer, hired.
 
 ---
 
-# 3. Step 1 — Create the requisition and upload the JD
+## 3. Step 1 — Create the requisition and upload the JD
 
 | Do this | Notes |
 |---|---|
@@ -66,7 +66,7 @@ The JD Check is advice. It never blocks you and never edits your JD.
 
 ---
 
-# 4. Step 2 — Set your criteria and weights
+## 4. Step 2 — Set your criteria and weights
 
 The tool proposes criteria from the JD. Your job is to check them and decide what matters most.
 
@@ -96,7 +96,7 @@ Soft Skills             5%
 
 ---
 
-# 5. Step 3 — Add CVs
+## 5. Step 3 — Add CVs
 
 Four ways, all available at any time:
 
@@ -130,7 +130,7 @@ Check this summary and confirm. Nothing is uploaded until you do, and nothing is
 
 ---
 
-# 6. Step 4 — The privacy check
+## 6. Step 4 — The privacy check
 
 This happens automatically. You do not have to do anything — but it is worth knowing what it does.
 
@@ -157,7 +157,7 @@ You can exclude the candidate, fix the source document and re-upload, or review 
 
 ---
 
-# 7. Step 5 — Run the analysis
+## 7. Step 5 — Run the analysis
 
 | If you have | Do this | Expect |
 |---|---|---|
@@ -180,7 +180,7 @@ Anything that failed stays visible with the reason and a retry button. Nothing d
 
 ---
 
-# 8. Step 6 — Read the results
+## 8. Step 6 — Read the results
 
 Every candidate shows **four numbers together**. Reading only the first one is the most common mistake.
 
@@ -231,7 +231,7 @@ It lists two kinds of item:
 
 ---
 
-# 9. Step 7 — Compare and decide
+## 9. Step 7 — Compare and decide
 
 | Action | What happens |
 |---|---|
@@ -252,7 +252,7 @@ Reviewing real candidates is often when you realise a weight is wrong. Change it
 
 ---
 
-# 10. Step 8 — Record what happened
+## 10. Step 8 — Record what happened
 
 This is the step people forget, and it is the one that makes the reports work.
 
@@ -266,7 +266,7 @@ The tool records CV received and screened by itself. **The rest is up to you** �
 
 ---
 
-# 11. Step 9 — Your reports
+## 11. Step 9 — Your reports
 
 Same data, four time windows:
 
@@ -329,7 +329,7 @@ This page never changes a candidate's score and never shows a "CV quality score"
 
 ---
 
-# 12. Common messages
+## 12. Common messages
 
 | Message | What it means | What to do |
 |---|---|---|
@@ -344,7 +344,7 @@ This page never changes a candidate's score and never shows a "CV quality score"
 
 ---
 
-# 13. What this tool will never do
+## 13. What this tool will never do
 
 | Never | Why it matters |
 |---|---|
@@ -360,7 +360,7 @@ This page never changes a candidate's score and never shows a "CV quality score"
 
 ---
 
-# 14. Quick answers
+## 14. Quick answers
 
 **Do I upload the JD again for each CV?**
 No. Once per role. Every CV you add is compared against it.

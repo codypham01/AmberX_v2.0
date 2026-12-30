@@ -28,6 +28,16 @@ class Masked(unittest.TestCase):
                 self.gone(f"Kinh nghiệm\nLiên hệ {p} nhé", p)
                 self.gone(f"Mobile | {p} | HCM", p)
 
+    def test_family_details_leave_nothing_behind(self):
+        for t, s in (("Đã có gia đình, 2 bé", "2 bé"), ("Đã kết hôn và có hai con", "hai con"), ("Married with two kids", "kids"),
+                     ("Mother of two", "two"), ("- Nghỉ thai sản 2021, quay lại dự án", "thai sản"), ("- On maternity leave in 2021", "maternity")):
+            with self.subTest(t):
+                self.gone(f"Kinh nghiệm\n{t}", s)
+
+    def test_short_name_needs_capitals(self):
+        self.gone("Kinh nghiệm\n- Nguyễn Khoa là đầu mối; NGUYEN KHOA ký", "Nguyễn Khoa", "NGUYEN KHOA")
+        self.assertIn("do long", body("Experience\n- Able to do long shifts", "Đỗ Văn Long"))
+
     def test_email_written_out(self):
         self.gone("lh khoa.fake (at) example.com", "khoa.fake", "example.com")
         self.gone("lh khoa.fake[at]example[dot]com", "khoa.fake")
@@ -117,6 +127,11 @@ class Kept(unittest.TestCase):
 
     def test_unlabelled_section_heads_end_the_block(self):
         self.assertIn("Khách hàng: nhà máy thép", body("HỒ SƠ\nKhoa\nKINH NGHIEM\nKhách hàng: nhà máy thép"))
+
+    def test_work_facts_stay(self):
+        for t in ("SAP note 0002345678 applied", "Xử lý chế độ thai sản cho 300 nhân viên", "Built the maternity leave policy", "Married data sources with SQL"):
+            with self.subTest(t):
+                self.assertIn(t, body(f"Kinh nghiệm\n- {t}"))
 
     def test_header_place_not_gender(self):
         self.assertIn("Việt Nam", body("Hà Nội, Việt Nam"))

@@ -232,9 +232,14 @@ def tables(d: dict) -> list[tuple[str, list[list], str]]:
         ["Không đạt hoặc chưa rõ yêu cầu bắt buộc", share(d["failed"][0], d["failed"][1], "đã chấm")]],
         "Cost per hire = (chi phí nội bộ + bên ngoài) / số người nhận offer. Người đã nhận rồi rút lui không được tính. Chỉ đúng khi đã ghi đủ chi phí."))
     rows = [["Khoảng thời gian (ngày)", "Trung vị", "90% trong vòng", "Số mẫu"]]
-    for name, s in [("Time to fill: mở vị trí → đủ người", d["fill"]), *d["spans"]]:
+    spans = [("Time to fill: mở vị trí → đủ người", d["fill"]), *d["spans"]]
+    empty = [name for name, s in spans if not s["n"]]
+    for name, s in [x for x in spans if x[1]["n"]]:
         rows.append([name, _num(s["median"]), _num(s["p90"]), f"{s['n']}{SMALL_MARK if 0 < s['n'] < SMALL else ''}"])
+    if len(rows) == 1:
+        rows.append(["Chưa có bước nào đủ ngày để tính", "-", "-", 0])
     out.append(("Thời gian", rows, "Chỉ tính bước có ghi ngày. Ngày nhận CV là ngày đưa CV vào AmberX."
+                + (f" Chưa có dữ liệu: {'; '.join(empty)}." if empty and len(empty) < len(spans) else "")
                 + (f" Bỏ qua {d['bad_dates']} khoảng có ngày ngược." if d["bad_dates"] else "")))
     rows = [["Kênh", "CV", "Shortlist", "Offer", "Nhận offer", "CV vào shortlist", "Chi phí", "Chi phí mỗi CV shortlist", "Chi phí mỗi người nhận offer"]]
     for k, c in sorted(d["channels"].items(), key=lambda x: (x[0] == "unknown", -x[1]["shortlisted"], -x[1]["cvs"])):

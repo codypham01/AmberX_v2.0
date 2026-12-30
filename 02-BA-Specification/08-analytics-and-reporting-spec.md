@@ -98,7 +98,7 @@ Answers "what does this recruiter actually recruit, and where do they succeed?"
 | Most successful positions | `onboarded ÷ cv_received GROUP BY job_category`, filtered to a minimum volume |
 | Candidates processed | `COUNT(DISTINCT candidate per requisition)` |
 | Interview / offer / onboarding conversion | Per §2.2, scoped to the recruiter |
-| Success index | Onboarding rate for the category ÷ organization average for the same category | Comparative performance, controlled for role difficulty |
+| Success index | Onboarding rate for the category ÷ organization average for the same category (comparative performance, controlled for role difficulty) |
 
 | # | Rule |
 |---|---|
