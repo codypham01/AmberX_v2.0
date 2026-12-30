@@ -51,7 +51,9 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 | `A source $RUN CHANNEL CAND-… \| --rest` | Where the CVs came from |
 | `A cost $RUN CATEGORY --amount N \| --hours H --rate R [--channel …] [--on …]` | Records a recruiting cost; no category = list; `--void ID` cancels one |
 | `A report [$RUN]` | Recruiting report (HTML, Excel, Markdown): funnel, time to fill / hire, cost per hire, channels, months. Without an id: all requisitions. `funnel` still works |
-| `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/accepted/declined/hired/withdrawn> --reason "…" [--stage …] [--source …] [--on 2027-01-15]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
+| `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/accepted/declined/hired/withdrawn> --reason "…" [--stage …] [--why CODE …] [--source …] [--on 2027-01-15]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
+| `A outcome $RUN CAND-NNN <passed/not_passed/left> [--rating 1-4] [--on …]` | How a hire turned out after probation, as the manager told the user |
+| `A learn [$RUN …]` | Where scores and decisions disagree, per kind of position; proposes one small formula change when there is enough data. Writes to `runs/learning/`, applies nothing |
 | `A kit $RUN` | Intake, interview kit and debrief templates in `08-hiring/` |
 
 ## Workflow
@@ -140,10 +142,19 @@ The user gives every figure. Never propose, round or fill in a salary, and never
 ### 14. Recruiting report
 `report` is only as good as what was recorded. Before running it, ask for what is missing: opening date and headcount (`plan`), where the CVs came from (`source`), costs (`cost`), and real dates (`--on` when a step happened earlier). Pass on small-sample marks and "Chưa ghi nguồn" as they are; never compare channels or people on a small sample.
 
+### 15. Learning from decisions
+AmberX never changes a formula, a weight or a criterion by itself. It collects, shows, and at most proposes.
+1. **Record why.** For `reject`, `hold`, `declined` and `withdrawn`, add `--why` with the codes that match what the user said (`decide --help` lists them). If no code clearly fits, ask; never guess one. Only codes a CV can show (experience, skills, …) are used for learning; salary, timing or an interview impression are not.
+2. **After probation,** ask how the hire turned out and record it with `outcome`. It is worth more than any shortlist decision.
+3. Run `learn` after a requisition closes, or when the user asks how well the scores fit. Read out the disagreements first. A disagreement is a question, not proof that AmberX or the recruiter was wrong.
+4. If it says data is missing, pass on what is missing and stop there. Do not suggest a formula change of your own from the tables.
+5. If it writes a proposal (`de-xuat_….json`): read the change, the held-out result and who moves up or down to the user, and say that it applies to every kind of position. Only after their yes to this exact change: `formula save <file>`, read `formula show`, then `formula accept` once they confirm. `formula use amberx-default` goes back.
+
 ## Known limits (say so when relevant)
 - Masking uses regex. It covers the name (label, `candidates.csv`, first-line guess; unaccented, reversed, joined and short forms), phone numbers in any grouping, and birth, age, gender, marital and address details with or without a label. In the personal block at the top of a CV, every `Label: value` line is replaced by `[REDACTED]` unless the label is about work (`_WORK_LABEL` in `anonymize.py`), so an unusual work label there can be lost: if a CV looks thin at the top, tell the user. There is no NER yet (spec 06): the given name alone inside a sentence ("reported by Oanh"), other people's names and unusual wording can remain, so ask the user to skim one `ai_cv.md` per batch.
 - `references/vn-payroll.json` was checked on 2026-12-29 against news and law sites, not the official gazette. It covers residents paying insurance on the full salary. The offer check is not legal or tax advice: HR or accounting confirms before a take-home figure is promised.
 - Channel rules (length, moderation) of TopCV, VietnamWorks and ITviec are not checked; the user follows the form on each site.
 - OCR quality depends on the scan. Tesseract needs its Vietnamese language data (`vie`).
 - The default formula (`amberx-default@1`) answers pilot findings #1–#8 and #15, but its numbers (neutral 50, the 80 + 20 scale, the 50% thin-CV line) are starting values, not yet checked against recruiters' own rankings (blind test D2). Say so when the user asks how far to trust the scores.
+- `learn` compares with the recruiter's decisions, which are not automatically right. When the recruiter saw the score first, agreement is inflated. Its thresholds (30 decisions, 3 requisitions of one kind, 1 usable blind test) are starting values, not validated, and it has only been tried on synthetic data.
 - `message` writes drafts only. It does not send, look up free time in a calendar, or know whether a candidate replied. Classic Outlook opens an `.eml` as an unsent draft; for Gmail and mail apps that open it as a received message, use the `.txt` and attach the `.ics`.

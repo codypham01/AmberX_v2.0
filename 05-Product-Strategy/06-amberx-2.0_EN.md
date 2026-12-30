@@ -72,7 +72,8 @@ Still version 2.0. The formula, weights and locked rules are unchanged; re-runni
 | Review of 2026-12-30 | A password-protected ZIP stopped the whole run; a scanned JD was reported as OK; someone who accepted and then withdrew still counted as hired; the score range ignored penalties | Fixed, with a test for each |
 | Draft formula `amberx-evidence` | Bonus for years; a skill was yes or no; living far away cost only 5 points | Scores the strength of the evidence, turns location into an "Ask first" flag, sorts into call groups. For comparison only (`trial`); the default formula is unchanged |
 | When a file is wrong | One bad CV stopped the whole run | That CV fails alone and the rest are scored; a wrong requisition is explained; reports older than their data carry a warning |
-| Tests | Manual | 104 automated tests in `.claude/skills/amberx-screen/tests/` |
+| Learning from decisions | None | `decide --why` and `outcome` record reason codes, criterion scores and probation results; `learn` shows where scores and the recruiter disagree and proposes one small change once there is enough data. Never applied by itself; tried on synthetic data only |
+| Tests | Manual | 115 automated tests in `.claude/skills/amberx-screen/tests/` |
 
 What a candidate says on the call is labelled `candidate_stated`. Where a criterion needs evidence it is capped at `evidence_inference_cap` (70 by default), and a call never overwrites what the CV settles.
 

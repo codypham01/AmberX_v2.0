@@ -6,9 +6,12 @@ Claude NEVER returns a score; the engine computes every number (AD-1).
 Used by amberx.py (`score` command) and by the pilot wrapper in
 07-Pilot-Test-Run/05-engine/score.py. Call load(run_dir) before anything else.
 """
+import contextlib
 import json
 import operator
 import re
+import shutil
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -771,6 +774,22 @@ def resolve_formula(require_confirmed: bool, override: dict | None = None, refre
                        "rồi `formula accept` khi họ đồng ý"], src
     errs = fm.validate(f)
     return f, [f"formula: {e}" for e in errs], src
+
+
+@contextlib.contextmanager
+def scored_copy(run: Path, f: dict):
+    """(copy, ranking, problems, {id: score}) of a run scored with formula `f` in a temporary folder. The run stays as it is."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp) / run.name
+        for sub in ("02-anonymized", "03-config", "04-ai-analysis"):
+            shutil.copytree(run / sub, t / sub)
+        for rel in ("01-input/identity_vault.json", "06-output/decisions.jsonl"):
+            (t / rel).parent.mkdir(exist_ok=True)
+            if (run / rel).exists():
+                shutil.copyfile(run / rel, t / rel)
+        (t / "03-config" / "formula.json").write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        ranking, problems = main(t, require_approval=False, formula=f)
+        yield t, ranking, problems, {c: json.loads((OUT_SCORES / f"{c}.score.json").read_text(encoding="utf-8")) for c in ranking}
 
 
 def main(run_dir, require_approval=True, formula=None, refresh_formula=False):

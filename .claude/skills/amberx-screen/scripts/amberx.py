@@ -20,6 +20,7 @@ Hiring
   jobpost   REQ                    check the job post, write it for LinkedIn, job boards, social media, referrals, website
   kit       REQ                    intake, interview kit and debrief templates for Claude to fill in
   decide    REQ CAND DECISION --reason "..."     record the recruiter's decision (audit log)
+  outcome   REQ CAND RESULT        after the hire: passed, not_passed or left, with the manager's rating
   message   REQ CAND KIND          email draft and calendar file for the user to send (call, interview, reject, offer)
   offer     REQ CAND [--approve]   check offer terms (band, probation, minimum wage), estimate take-home
 
@@ -28,6 +29,7 @@ Plan, cost and report
   source    REQ CHANNEL CAND ...   where the CVs came from (--rest: all without a source)
   cost      REQ [CATEGORY]         record a recruiting cost, or list them
   report    [REQ]                  funnel, time, cost and channels, one requisition or all of them (also: funnel)
+  learn     [REQ ...]              where scores and decisions disagree; proposes one formula change when there is enough data
 
 Output never contains candidate names, contacts or file names: only CAND-NNN ids
 and PII categories. Runs live in <repo>/runs/ (or runs_dir in amberx.local.json),
@@ -63,6 +65,7 @@ import ingest  # noqa: E402
 import jdcheck  # noqa: E402
 import jobpost  # noqa: E402
 import labels  # noqa: E402
+import learn  # noqa: E402
 import localcfg  # noqa: E402
 import offer  # noqa: E402
 import office  # noqa: E402
@@ -345,7 +348,6 @@ def cmd_score(args):
 
 def cmd_trial(args):
     """Score a run with another formula, beside its own result. The run's scores, formula and decisions stay as they are."""
-    import tempfile
     d = need_run(args)
     f = ok(formula.load, args.formula)
     score.load(d)
@@ -354,24 +356,13 @@ def cmd_trial(args):
         sys.exit("requisition.json: " + "; ".join(errs))
     now = json.loads((d / "06-output" / "ranking.json").read_text(encoding="utf-8")) if (d / "06-output" / "ranking.json").exists() else []
     out = d / "11-formula-trial" / formula.ref_of(f)
-    with tempfile.TemporaryDirectory() as tmp:
-        t = Path(tmp) / args.req
-        for sub in ("02-anonymized", "03-config", "04-ai-analysis"):
-            shutil.copytree(d / sub, t / sub)
-        (t / "01-input").mkdir()
-        (t / "06-output").mkdir()
-        for rel in ("01-input/identity_vault.json", "06-output/decisions.jsonl"):
-            if (d / rel).exists():
-                shutil.copyfile(d / rel, t / rel)
-        (t / "03-config" / "formula.json").write_text(json.dumps(f, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        ranking, problems = score.main(t, require_approval=False, formula=f)
+    with score.scored_copy(d, f) as (t, ranking, problems, new):
         for p in problems:
             print("! " + p)
         if not ranking:
             sys.exit(1)
         export.run(t, args.lang or localcfg.load().get("report_language", "vi"))
         shutil.copytree(t / "07-report", out, dirs_exist_ok=True)
-        new = {c: json.loads((t / "06-output" / "scores" / f"{c}.score.json").read_text(encoding="utf-8")) for c in ranking}
     old = {r["candidate_id"]: r for r in now}
     vn = lambda x, sign="": "-" if x is None else f"{x:{sign}.1f}".replace(".", ",").replace("+0,0", "0")  # noqa: E731
     L = [f"# So sánh công thức - {args.req}", "", f"Công thức thử: {f['label']} (`{formula.ref_of(f)}`)", "",
@@ -412,11 +403,37 @@ def cmd_decide(args):
     d = need_run(args)
     by = localcfg.load().get("decided_by_label") or "recruiter"
     try:
-        rec = decisions.record(d, args.cand, args.decision, args.reason, args.stage, args.source, by, args.note, args.on)
+        rec = decisions.record(d, args.cand, args.decision, args.reason, args.stage, args.source, by, args.note, args.on, args.why)
     except ValueError as e:
         sys.exit(f"Not recorded: {e}")
     print(f"Recorded: {rec['candidate_id']} {rec['decision']} at {rec['stage']} ({rec['ts']}). "
           f"Log: 06-output/decisions.jsonl")
+    if rec["decision"] == "reject" and not rec["reason_codes"]:
+        print("CHECK: no --why code, so `learn` leaves this one out. Ask the user which fits: "
+              + "; ".join(f"{k} = {v[0]}" for k, v in decisions.REASONS.items()))
+
+
+def cmd_outcome(args):
+    d = need_run(args)
+    r = ok(decisions.record_outcome, d, args.cand, args.result, localcfg.load().get("decided_by_label") or "recruiter", args.rating, args.on)
+    print(f"Recorded: {r['candidate_id']} {r['result']} ({r['occurred_on']}). Log: 06-output/outcomes.jsonl")
+
+
+def cmd_learn(args):
+    base = Path(args.runs_dir) if args.runs_dir else localcfg.runs_dir()
+    runs = [base / q for q in args.reqs] or [r for r in sorted(base.glob("*")) if (r / "06-output" / "decisions.jsonl").exists()]
+    if missing := [r.name for r in runs if not (r / "03-config").is_dir()]:
+        sys.exit(f"No such run: {', '.join(missing)}")
+    f, _ = ok(formula.active)
+    made = learn.run(runs, base, f, one_family=bool(args.reqs))
+    if not made:
+        sys.exit("Nothing to learn from yet: no scored requisition has a recorded decision.")
+    for m in made:
+        print(m["text"])
+        print(f"Written to {m['dir']}: {', '.join(m['files'])}")
+        if m["state"] == "found":
+            print("PROPOSAL ONLY, nothing changed. Read it to the user; `formula save` only after their yes to this exact change.")
+        print()
 
 
 def cmd_calls(args):
@@ -623,7 +640,13 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--stage", default="screening", choices=decisions.STAGES)
     p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
     p.add_argument("--note")
+    p.add_argument("--why", nargs="+", choices=decisions.REASONS, metavar="CODE", help=f"for reject, hold, declined, withdrawn: {', '.join(decisions.REASONS)}")
     p.add_argument("--on", help=f"the day it happened, if not today: {day}")
+    p = command("outcome", cmd_outcome)
+    p.add_argument("cand", **one)
+    p.add_argument("result", choices=decisions.RESULTS)
+    p.add_argument("--rating", type=int, help="the manager's rating, 1 to 4")
+    p.add_argument("--on", help=day)
     p = command("message", cmd_message)
     p.add_argument("cand", **one)
     p.add_argument("kind", choices=outreach.KINDS)
@@ -659,6 +682,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--void", type=int, metavar="ID", help="cancel an entry")
     p = command("report", cmd_report, req=False, aliases=["funnel"])
     p.add_argument("req", nargs="?", type=requisition, help="requisition id; leave out for all of them")
+    p = command("learn", cmd_learn, req=False)
+    p.add_argument("reqs", nargs="*", type=requisition, help="requisitions of the same kind; leave out to group them by scoring_template")
     return ap
 
 

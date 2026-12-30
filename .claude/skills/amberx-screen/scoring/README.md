@@ -70,3 +70,7 @@ Giống `default.json`, với:
 - `version`: `formula save` tự tăng; không cần điền.
 - `based_on`: `amberx-default@1` nếu sửa từ mặc định.
 - Không thêm trường nào ngoài bảng tham số trên. `formula save` từ chối trường lạ.
+
+## Đề xuất từ `learn`
+
+`learn` có thể ghi một công thức đề xuất vào `runs/learning/de-xuat_….json`. Đó chỉ là file để đọc: công thức đang dùng không đổi cho tới khi người dùng đồng ý, rồi mới chạy `formula save` và `formula accept` như trên. Mỗi đề xuất chỉ đổi một bước nhỏ, không bao giờ đụng tới phần khoá cứng, tiêu chí hay trọng số.

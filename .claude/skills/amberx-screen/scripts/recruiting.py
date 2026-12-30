@@ -32,7 +32,7 @@ INTERNAL = {"recruiter_time": "Thời gian recruiter", "interviewer_time": "Th�
             "admin": "Hành chính"}
 CATEGORIES = {**EXTERNAL, **INTERNAL}
 SMALL, SMALL_MARK, LATE_MARK = funnel.SMALL, " ⚠️ mẫu nhỏ", " ⚠️ quá hạn"
-FUNNEL, KEY = "Phễu", "Chỉ số chính"
+FUNNEL, KEY, KIND = "Phễu", "Chỉ số chính", "Báo cáo tuyển dụng"
 GONE = ("reject", "declined", "withdrawn")
 SPANS = (("Nhận CV → shortlist", "received", "shortlisted"), ("Shortlist → phỏng vấn", "shortlisted", "interviewed"),
          ("Phỏng vấn → offer", "interviewed", "offered"), ("Offer → ứng viên nhận", "offered", "accepted"),
@@ -267,8 +267,8 @@ def tables(d: dict) -> list[tuple[str, list[list], str]]:
     return out
 
 
-def markdown(tabs, title: str) -> str:
-    L = [f"# Báo cáo tuyển dụng - {title}", ""]
+def markdown(tabs, title: str, kind: str = KIND) -> str:
+    L = [f"# {kind} - {title}", ""]
     for head, rows, note in tabs:
         L += [f"## {head}", "", "| " + " | ".join(map(str, rows[0])) + " |", "|" + "---|" * len(rows[0])]
         L += ["| " + " | ".join(str(c).replace("|", "/") for c in r) + " |" for r in rows[1:]] + [""]
@@ -316,15 +316,15 @@ def _tiles(rows: list[list]) -> str:
     return f'<dl class="tiles">{out}</dl>'
 
 
-def page(tabs, d: dict, title: str, today: dt.date) -> str:
+def page(tabs, title: str, today: dt.date, bars: list[int] | None = None, kind: str = KIND) -> str:
     body = ""
     for head, rows, note in tabs:
-        inner = (_table(rows, [k for _, k in d["steps"]]) if head == FUNNEL else _tiles(rows) if head == KEY else _table(rows))
+        inner = (_table(rows, bars) if head == FUNNEL else _tiles(rows) if head == KEY else _table(rows))
         body += f'<section class="card"><h2>{html.escape(head)}</h2>{inner}' + (f'<p class="mute small">{html.escape(note)}</p>' if note else "") + "</section>"
     return (f'<!DOCTYPE html>\n<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
-            f"<title>Báo cáo tuyển dụng - {html.escape(title)}</title><style>{dashboard.theme()}{CSS}</style></head>"
-            f'<body><main class="wrap"><p class="brand">AmberX</p><h1>Báo cáo tuyển dụng</h1>'
+            f"<title>{kind} - {html.escape(title)}</title><style>{dashboard.theme()}{CSS}</style></head>"
+            f'<body><main class="wrap"><p class="brand">AmberX</p><h1>{kind}</h1>'
             f'<p class="mute small">{html.escape(title)} · {today:%d/%m/%Y} · không có tên ứng viên</p>{body}</main></body></html>\n')
 
 
@@ -339,14 +339,17 @@ def excel(tabs, path: Path) -> bool:
 
 
 def write(runs: list[Path], base: Path, stem: str, title: str, today: dt.date | None = None) -> tuple[str, list[str]]:
-    today = today or dt.date.today()
     d = collect(runs, today)
     tabs = tables(d)
-    text = markdown(tabs, title)
+    return markdown(tabs, title), publish(tabs, base, stem, KIND, title, [k for _, k in d["steps"]], today)
+
+
+def publish(tabs, base: Path, stem: str, kind: str, title: str, bars: list[int] | None = None, today: dt.date | None = None) -> list[str]:
+    """The same tables as Markdown, HTML and Excel. Returns the file names."""
     base.mkdir(parents=True, exist_ok=True)
-    (base / f"{stem}.md").write_text(text, encoding="utf-8")
-    (base / f"{stem}.html").write_text(page(tabs, d, title, today), encoding="utf-8")
+    (base / f"{stem}.md").write_text(markdown(tabs, title, kind), encoding="utf-8")
+    (base / f"{stem}.html").write_text(page(tabs, title, today or dt.date.today(), bars, kind), encoding="utf-8")
     made = [f"{stem}.html", f"{stem}.md"]
     if excel(tabs, base / f"{stem}.xlsx"):
         made.append(f"{stem}.xlsx")
-    return text, made
+    return made

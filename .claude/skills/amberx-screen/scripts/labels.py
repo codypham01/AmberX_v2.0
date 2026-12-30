@@ -5,6 +5,8 @@ One place, so the HTML, Excel, Word and PDF reports say the same thing and a new
 """
 from __future__ import annotations
 
+import decisions
+
 # code: (Vietnamese, English)
 WORDS = {
     "band": {"excellent": ("Xuất sắc", "Excellent"), "strong": ("Mạnh", "Strong"), "good": ("Tốt", "Good"),
@@ -28,6 +30,8 @@ WORDS = {
                  "withdrawn": ("Ứng viên rút", "Withdrawn")},
     "stage": {"screening": ("Sàng lọc", "Screening"), "phone_screen": ("Gọi sàng lọc", "Phone screen"), "interview": ("Phỏng vấn", "Interview"),
               "final": ("Vòng cuối", "Final round"), "offer": ("Offer", "Offer"), "onboarding": ("Nhận việc", "Onboarding")},
+    "reason": {k: v[:2] for k, v in decisions.REASONS.items()},
+    "result": decisions.RESULTS,
     "channel": {"linkedin": ("LinkedIn",) * 2, "topcv": ("TopCV",) * 2, "vietnamworks": ("VietnamWorks",) * 2, "careerviet": ("CareerViet",) * 2,
                 "itviec": ("ITviec",) * 2, "topdev": ("TopDev",) * 2, "facebook": ("Facebook",) * 2, "zalo": ("Zalo",) * 2,
                 "referral": ("Giới thiệu", "Referral"), "website": ("Website công ty", "Company website"), "agency": ("Săn người", "Agency"),
