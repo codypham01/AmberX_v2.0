@@ -15,11 +15,16 @@ from pathlib import Path
 
 import calls
 import funnel
+import labels
 
-TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report.html"
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 
-def payload(data: dict, lang: str, questions_for, labels: dict) -> dict:
+def theme() -> str:
+    return (ASSETS / "theme.css").read_text(encoding="utf-8")
+
+
+def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
     cfg = data["cfg"]
     fp = data["run"] / "03-config" / "formula.json"
     formula = json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {}
@@ -52,25 +57,26 @@ def payload(data: dict, lang: str, questions_for, labels: dict) -> dict:
                       for b in s["breakdown"]],
             "strengths": [x["text"] if isinstance(x, dict) else str(x) for x in a.get("strengths") or []],
             "concerns": [w["text"] for w in a.get("why_not_items") or [] if w.get("type") == "confirmed_concern"],
-            "questions": questions_for(c, labels),
+            "questions": questions_for(c, words),
             "before": s.get("before_call"), "conflicts": call.get("conflicts") or [],
             "logistics": [[label, call["logistics"][k]] for k, label in calls.LOGISTICS if k in (call.get("logistics") or {})],
             "decision": {k: d.get(k) for k in ("decision", "stage", "reason")} if d else None,
         })
     return {
-        "lang": lang, "req": cfg["requisition_id"], "title": cfg.get("job_title", ""), "date": dt.date.today().isoformat(),
+        "lang": lang, "req": cfg["requisition_id"], "title": cfg.get("job_title", ""), "date": f"{dt.date.today():%d/%m/%Y}",
         "formula": f"{formula.get('label', '')} ({formula.get('formula_id', '?')}@{formula.get('version', '?')})" if formula else "",
         "note": (cfg.get("report_note") or "").lstrip("> ").replace("**", ""),
         "bands": cfg["band_thresholds"], "ceiling": cfg["hard_reject_ceiling"],
         "reviewLast": bool(formula.get("needs_review_ranked_after_verified")),
         "criteria": [{"id": c["criterion_id"], "name": c["name"], "weight": c["weight_pct"]} for c in cfg["criteria"]],
+        "words": {k: labels.table(k, lang) for k in ("confidence", "band", "state", "source", "decision")}, "decisionTone": labels.TONE_OF,
         "blocked": data["blocked"], "cands": cands,
         "funnel": [[funnel.VI[s] if lang == "vi" else funnel.EN[s], n] for s, n in funnel.collect([data["run"]])["steps"]],
     }
 
 
-def write(data: dict, path: Path, lang: str, questions_for):
-    import export  # local import: export imports this module
-    p = payload(data, lang, questions_for, export.L[lang if lang in export.L else "vi"])
+def write(data: dict, path: Path, lang: str, questions_for, words: dict):
+    p = payload(data, lang, questions_for, words)
     blob = json.dumps(p, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    path.write_text(TEMPLATE.read_text(encoding="utf-8").replace("__AMBERX_DATA__", blob, 1), encoding="utf-8")
+    page = (ASSETS / "report.html").read_text(encoding="utf-8").replace("/*__AMBERX_THEME__*/", theme(), 1)
+    path.write_text(page.replace("__AMBERX_DATA__", blob, 1), encoding="utf-8")

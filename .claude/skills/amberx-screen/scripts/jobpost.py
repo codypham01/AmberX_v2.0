@@ -168,6 +168,14 @@ def render(p: dict, channel: str, company: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(L)).strip() + "\n"
 
 
+CAREERS_CSS = """:root{color-scheme:light dark}*{box-sizing:border-box}
+body{margin:0;font:17px/1.65 system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:light-dark(#fff,#151310);color:light-dark(#1c1a17,#f0ede8)}
+main{max-width:44rem;margin:0 auto;padding:48px 20px 72px}h1{font-size:34px;line-height:1.2;margin:0 0 20px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:21px;line-height:1.3;margin:36px 0 10px}p{margin:0 0 12px}ul{margin:0;padding-left:22px}li{margin:6px 0}
+.facts,.apply{background:light-dark(#fbf1e4,#2a2117);border-radius:12px;padding:16px 20px}.facts{margin-bottom:28px}.apply{margin-top:40px}
+.facts p,.apply p{margin:4px 0;overflow-wrap:anywhere}.apply:empty{display:none}"""
+
+
 def careers(p: dict, company: str, today: dt.date) -> str:
     e, t = html.escape, T[p["lang"]]
     body = f"<p>{e(p.get('hook') or '')}</p>" if p.get("hook") else ""
@@ -191,8 +199,8 @@ def careers(p: dict, company: str, today: dt.date) -> str:
     tail = "".join(f"<p>{e(x)}</p>" for x in _tail(p))
     return (f'<!DOCTYPE html>\n<html lang="{p["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
             f'<title>{e(p["title"])}{e(" - " + company) if company else ""}</title><script type="application/ld+json">{data}</script>'
-            "<style>body{font:16px/1.6 system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem}</style></head>"
-            f'<body><h1>{e(p["title"])}</h1>{facts}{body}{tail}</body></html>\n')
+            f"<style>{CAREERS_CSS}</style></head>"
+            f'<body><main><h1>{e(p["title"])}</h1><div class="facts">{facts}</div>{body}<div class="apply">{tail}</div></main></body></html>\n')
 
 
 def run(run_dir: Path, company: str = "", today: dt.date | None = None) -> tuple[list[tuple[str, str]], list[str]]:

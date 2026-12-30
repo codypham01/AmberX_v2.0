@@ -20,8 +20,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import decisions
-import export
 import offer
+import office
 import plan
 
 KINDS = ("call", "interview", "reject", "offer")
@@ -322,7 +322,7 @@ def draft(run: Path, cid: str, kind: str, cfg: dict, job: str, lang: str = "vi",
         files["ics"] = cal.encode("utf-8")
     out.mkdir(parents=True, exist_ok=True)
     if terms and use_email:  # the same letter as a Word file, to print or sign
-        export.write_docx([("h1", subject)] + [("bullet", x[2:]) if x.startswith("- ") else ("p", x) for x in body.splitlines()],
+        office.write_docx([("h1", subject)] + [("bullet", x[2:]) if x.startswith("- ") else ("p", x) for x in body.splitlines()],
                           out / f"{stem}.docx")
         files["docx"] = (out / f"{stem}.docx").read_bytes()
     for ext in EXTS:

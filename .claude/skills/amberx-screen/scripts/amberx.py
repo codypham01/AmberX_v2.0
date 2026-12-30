@@ -1,25 +1,32 @@
-"""AmberX screening pipeline - one entry point for the amberx-screen skill (v2.0).
+"""AmberX - one entry point for the amberx-screen skill (v2.0).
 
-  setup                 write amberx.local.json (per machine, git-ignored) if missing
-  doctor                check Python, libraries, OCR, fonts, settings; say what is missing
-  init     REQ-ID       create runs/REQ-ID/ with the folder layout
-  prepare  REQ-ID       files (also folders, ZIPs, scans) -> text -> anonymise -> Privacy Gate
-  jdcheck  REQ-ID       advisory JD check: discriminatory wording, missing info, criteria not in the JD
-  status   REQ-ID       what is done, what Claude / the recruiter still owes
-  formula  show|accept|use REF|save FILE|list   the user's scoring formula (asked and confirmed on first use)
-  score    REQ-ID       validate Claude's output, score, rank, write the markdown report
-  export   REQ-ID       interactive HTML, CSV, Excel, Word, PDF report and the screening call sheet
-  decide   REQ-ID CAND-NNN DECISION --reason "..."   record the recruiter's decision (audit log)
-  message  REQ-ID CAND  email draft and calendar file for the user to send (call, interview, reject, offer)
-  calls    REQ-ID       screening call sheets to fill in; masks the filled ones for Claude
-  blindtest REQ-ID      compare the ranking with recruiters' own blind rankings
-  plan     REQ-ID       opening date, target date, headcount and salary band
-  jobpost  REQ-ID       check the job post and write it for LinkedIn, job boards, social media, referrals and the website
-  offer    REQ-ID CAND  check offer terms (band, probation, minimum wage), estimate take-home; --approve
-  source   REQ-ID CHANNEL CAND…   where the CVs came from (--rest: all without a source)
-  cost     REQ-ID [CATEGORY]      record a recruiting cost, or list them
-  report   [REQ-ID]     funnel, time, cost and channels, one requisition or all of them (also: funnel)
-  kit      REQ-ID       intake, interview kit and debrief templates for Claude to fill in
+This machine
+  setup                            write amberx.local.json (per machine, git-ignored) if missing
+  doctor                           check Python, libraries, OCR, fonts, settings; say what is missing
+  formula   show|accept|use REF|save FILE|list   the user's scoring formula (asked and confirmed on first use)
+
+Screening
+  init      REQ                    create runs/REQ/ with the folder layout
+  prepare   REQ                    files (also folders, ZIPs, scans) -> text -> anonymise -> Privacy Gate
+  jdcheck   REQ                    advisory JD check: discriminatory wording, missing info, criteria not in the JD
+  status    REQ                    what is done, what Claude / the recruiter still owes
+  score     REQ                    validate Claude's output, score, rank, write the markdown report
+  export    REQ                    interactive HTML, Excel, Word, PDF, CSV and the screening call sheet
+  calls     REQ [CAND ...]         screening call sheets to fill in; masks the filled ones for Claude
+  blindtest REQ                    compare the ranking with recruiters' own blind rankings
+
+Hiring
+  jobpost   REQ                    check the job post, write it for LinkedIn, job boards, social media, referrals, website
+  kit       REQ                    intake, interview kit and debrief templates for Claude to fill in
+  decide    REQ CAND DECISION --reason "..."     record the recruiter's decision (audit log)
+  message   REQ CAND KIND          email draft and calendar file for the user to send (call, interview, reject, offer)
+  offer     REQ CAND [--approve]   check offer terms (band, probation, minimum wage), estimate take-home
+
+Plan, cost and report
+  plan      REQ                    opening date, target date, headcount and salary band
+  source    REQ CHANNEL CAND ...   where the CVs came from (--rest: all without a source)
+  cost      REQ [CATEGORY]         record a recruiting cost, or list them
+  report    [REQ]                  funnel, time, cost and channels, one requisition or all of them (also: funnel)
 
 Output never contains candidate names, contacts or file names: only CAND-NNN ids
 and PII categories. Runs live in <repo>/runs/ (or runs_dir in amberx.local.json),
@@ -30,13 +37,19 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import re
 import shutil
+import site
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+# `python -I` keeps the current folder out of the import path, and the user's own site-packages with it. pip
+# installs there whenever it may not write to Python's folder, so without this line a library looks missing.
+if sys.flags.isolated and Path(site.getusersitepackages()).is_dir():
+    sys.path.append(site.getusersitepackages())
 import anonymize  # noqa: E402
 import blindtest  # noqa: E402
 import calls  # noqa: E402
@@ -50,6 +63,7 @@ import jdcheck  # noqa: E402
 import jobpost  # noqa: E402
 import localcfg  # noqa: E402
 import offer  # noqa: E402
+import office  # noqa: E402
 import outreach  # noqa: E402
 import plan  # noqa: E402
 import recruiting  # noqa: E402
@@ -73,6 +87,19 @@ def need_run(args) -> Path:
     return d
 
 
+def ok(fn, *a, **kw):
+    """fn(...), with a ValueError printed as one line instead of a traceback."""
+    try:
+        return fn(*a, **kw)
+    except ValueError as e:
+        sys.exit(f"Not done: {e}")
+
+
+def need_jd(d: Path):
+    if not (d / "01-input" / "jd" / "jd.md").exists():
+        ok(ingest.ingest_jd, d)
+
+
 def cmd_setup(args):
     if localcfg.PATH.exists():
         print(f"{localcfg.PATH.name} already exists; edit it to change settings.")
@@ -80,7 +107,7 @@ def cmd_setup(args):
         t = localcfg.defaults()
         t.pop("_comment", None)
         localcfg.PATH.write_text(json.dumps(t, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {localcfg.PATH} (git-ignored). Fill in company_display_name, office_location and")
+        print(f"Wrote {localcfg.PATH} (git-ignored). Fill in company_display_name and")
         print("email_signature if you want them in drafts; leave them empty otherwise.")
     cmd_doctor(args)
 
@@ -120,7 +147,7 @@ def cmd_doctor(args):
         hint = {"Windows": "winget install UB-Mannheim.TesseractOCR (tick Vietnamese), or set ocr.tesseract_cmd",
                 "Darwin": "brew install tesseract tesseract-lang"}.get(platform.system(), "apt install tesseract-ocr tesseract-ocr-vie")
         line("OPTIONAL", "Tesseract OCR", f"scanned PDFs and image CVs are skipped without it; install: {hint}")
-    font = export.find_font()
+    font = office.find_font()
     line("OK" if font else "OPTIONAL", "Unicode font for PDF export", Path(font).name if font else "no Arial/DejaVu found")
     if localcfg.PATH.exists():
         probs = localcfg.problems(cfg)
@@ -152,6 +179,7 @@ def cmd_doctor(args):
         line("OK" if r2.returncode == 0 else "FIX", "amberx.local.json is git-ignored")
     for f in ("SKILL.md", "references/analysis-contract.md", "references/requisition-guide.md",
               "references/requisition.template.json", "references/integrations.md", "references/hiring-workflow.md",
+              "references/vn-payroll.json", "assets/report.html", "assets/theme.css",
               "scoring/default.json", "scoring/README.md", "scoring/questionnaire.md"):
         if not (HERE.parent / f).exists():
             required_ok = False
@@ -182,8 +210,10 @@ def cmd_init(args):
 def cmd_prepare(args):
     d = need_run(args)
     cfg = localcfg.load()
-    jd = ingest.ingest_jd(d)
-    print(f"JD: {'01-input/jd/jd.md' if jd else 'MISSING - put the JD file in 01-input/jd/'}")
+    try:
+        print(f"JD: {'01-input/jd/jd.md' if ingest.ingest_jd(d) else 'MISSING - put the JD file in 01-input/jd/'}")
+    except ValueError as e:  # the CVs can still be prepared
+        print(f"JD: NOT READ - {e}")
     needs_ocr = 0
     for r in ingest.ingest_cvs(d, cfg):
         if r["candidate_id"] is None:
@@ -212,8 +242,7 @@ def cmd_prepare(args):
 
 def cmd_jdcheck(args):
     d = need_run(args)
-    if not (d / "01-input" / "jd" / "jd.md").exists():
-        ingest.ingest_jd(d)
+    need_jd(d)
     if not (d / "01-input" / "jd" / "jd.md").exists():
         sys.exit("No JD yet: put it in 01-input/jd/ first.")
     cfg_p = d / "03-config" / "requisition.json"
@@ -391,13 +420,6 @@ def cmd_report(args):
     print(f"Written to {base}: {', '.join(made)}")
 
 
-def ok(fn, *a, **kw):
-    try:
-        return fn(*a, **kw)
-    except ValueError as e:
-        sys.exit(f"Not done: {e}")
-
-
 def cmd_plan(args):
     p = ok(plan.update, need_run(args), args.opened, args.target, args.headcount, args.salary_min, args.salary_max, args.basis)
     print(json.dumps(p, ensure_ascii=False, indent=2))
@@ -405,8 +427,7 @@ def cmd_plan(args):
 
 def cmd_jobpost(args):
     d = need_run(args)
-    if not (d / "01-input" / "jd" / "jd.md").exists():
-        ingest.ingest_jd(d)
+    need_jd(d)
     found, made = ok(jobpost.run, d, localcfg.load().get("company_display_name") or "")
     for lv, m in found:
         print(f"{lv.upper():<5} {m}")
@@ -474,77 +495,111 @@ def cmd_kit(args):
         print(f"  {f}")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def candidate(text: str) -> str:
+    """CAND-003, also when typed as cand-003. File names ignore case on Windows and the logs do not."""
+    cid = text.strip().upper()
+    if not re.fullmatch(r"CAND-\d{3,}", cid):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a candidate id like CAND-003")
+    return cid
+
+
+def requisition(text: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*", text):
+        raise argparse.ArgumentTypeError("a requisition id holds letters, digits and '-' only")
+    return text
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="amberx", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs-dir", help="folder holding run folders (default: runs_dir in amberx.local.json, else <repo>/runs)")
     ap.add_argument("--version", action="version", version=f"amberx-screen {VERSION}")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("setup")
-    sub.add_parser("doctor")
-    pf = sub.add_parser("formula")
-    pf.add_argument("action", choices=("show", "accept", "use", "save", "list"))
-    pf.add_argument("arg", nargs="?", help="formula ref for `use` (e.g. amberx-default), JSON file for `save`")
-    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit", "calls", "blindtest", "message", "plan", "jobpost", "offer", "cost", "source"):
-        p = sub.add_parser(name)
-        p.add_argument("req", help="requisition id, e.g. REQ-2026-002")
-        if name == "prepare":
-            p.add_argument("--keep-grad-year", action="store_true", help="do not mask years in the Education section")
-        if name == "score":
-            p.add_argument("--use-active-formula", action="store_true",
-                           help="re-score this run with the user's current formula instead of the one saved in the run")
-        if name == "export":
-            p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
-        if name == "calls":
-            p.add_argument("cand", nargs="*", help="candidate ids (default: the first --top in the ranking, without rejected ones)")
-            p.add_argument("--top", type=int, default=10)
-        if name == "decide":
-            p.add_argument("cand", help="candidate id, e.g. CAND-003")
-            p.add_argument("decision", choices=decisions.DECISIONS)
-            p.add_argument("--reason", required=True, help="job-related reason; no names, contacts or protected attributes")
-            p.add_argument("--stage", default="screening", choices=decisions.STAGES)
-            p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
-            p.add_argument("--note")
-            p.add_argument("--on", help="the day it happened, if not today: 2027-01-15")
-        if name == "plan":
-            p.add_argument("--opened", help="day the requisition was opened")
-            p.add_argument("--target", help="day it should be filled by")
-            p.add_argument("--headcount", type=int)
-            p.add_argument("--salary-min", type=int, help="approved band, per month, full VND")
-            p.add_argument("--salary-max", type=int)
-            p.add_argument("--basis", choices=plan.BASES)
-        if name == "offer":
-            p.add_argument("cand", help="candidate id, e.g. CAND-003")
-            p.add_argument("--approve", action="store_true", help="only after the user has said yes to these exact terms")
-        if name == "cost":
-            p.add_argument("category", nargs="?", choices=recruiting.CATEGORIES)
-            p.add_argument("--amount", type=float, help="VND")
-            p.add_argument("--hours", type=float)
-            p.add_argument("--rate", type=float, help="cost of one hour, VND")
-            p.add_argument("--channel", choices=decisions.SOURCES)
-            p.add_argument("--on")
-            p.add_argument("--note", default="")
-            p.add_argument("--void", type=int, metavar="ID", help="cancel an entry")
-        if name == "source":
-            p.add_argument("source", choices=decisions.SOURCES)
-            p.add_argument("cand", nargs="*")
-            p.add_argument("--rest", action="store_true", help="every candidate without a source yet")
-        if name == "message":
-            p.add_argument("cand", help="candidate id, e.g. CAND-003")
-            p.add_argument("kind", choices=outreach.KINDS)
-            p.add_argument("--at", help='local time of the call or interview: "2027-01-15 14:00"')
-            p.add_argument("--minutes", type=int)
-            p.add_argument("--where", default="", help="place or meeting link")
-            p.add_argument("--lang", choices=("vi", "en"))
-            p.add_argument("--replace", action="store_true", help="write an existing draft again")
-    pn = sub.add_parser("report", aliases=["funnel"])
-    pn.add_argument("req", nargs="?", help="requisition id; leave out for all of them")
-    args = ap.parse_args()
-    if getattr(args, "req", None) and not args.req.replace("-", "").isalnum():
-        sys.exit("requisition id may contain letters, digits and '-' only")
-    {"setup": cmd_setup, "doctor": cmd_doctor, "formula": cmd_formula, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
-     "status": cmd_status, "score": cmd_score, "export": cmd_export, "decide": cmd_decide,
-     "kit": cmd_kit, "calls": cmd_calls, "blindtest": cmd_blindtest, "message": cmd_message, "report": cmd_report, "funnel": cmd_report,
-     "plan": cmd_plan, "jobpost": cmd_jobpost, "offer": cmd_offer, "cost": cmd_cost, "source": cmd_source}[args.cmd](args)
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+
+    def command(name, run, req=True, aliases=()):
+        p = sub.add_parser(name, aliases=aliases)
+        p.set_defaults(run=run)
+        if req:
+            p.add_argument("req", type=requisition, help="requisition id, e.g. REQ-2026-002")
+        return p
+
+    one = {"type": candidate, "help": "candidate id, e.g. CAND-003"}
+    day = "a date like 2027-01-15"
+
+    # this machine and the formula
+    command("setup", cmd_setup, req=False)
+    command("doctor", cmd_doctor, req=False)
+    p = command("formula", cmd_formula, req=False)
+    p.add_argument("action", choices=("show", "accept", "use", "save", "list"))
+    p.add_argument("arg", nargs="?", help="formula ref for `use` (e.g. amberx-default), JSON file for `save`")
+
+    # screening
+    command("init", cmd_init)
+    p = command("prepare", cmd_prepare)
+    p.add_argument("--keep-grad-year", action="store_true", help="do not mask years in the Education section")
+    command("jdcheck", cmd_jdcheck)
+    command("status", cmd_status)
+    p = command("score", cmd_score)
+    p.add_argument("--use-active-formula", action="store_true",
+                   help="re-score this run with the user's current formula instead of the one saved in the run")
+    p = command("export", cmd_export)
+    p.add_argument("--lang", choices=("vi", "en"), help="report language (default: report_language setting)")
+    p = command("calls", cmd_calls)
+    p.add_argument("cand", nargs="*", type=candidate, help="default: the first --top in the ranking, without rejected ones")
+    p.add_argument("--top", type=int, default=10)
+    command("blindtest", cmd_blindtest)
+
+    # hiring
+    command("jobpost", cmd_jobpost)
+    command("kit", cmd_kit)
+    p = command("decide", cmd_decide)
+    p.add_argument("cand", **one)
+    p.add_argument("decision", choices=decisions.DECISIONS)
+    p.add_argument("--reason", required=True, help="job-related reason; no names, contacts or protected attributes")
+    p.add_argument("--stage", default="screening", choices=decisions.STAGES)
+    p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
+    p.add_argument("--note")
+    p.add_argument("--on", help=f"the day it happened, if not today: {day}")
+    p = command("message", cmd_message)
+    p.add_argument("cand", **one)
+    p.add_argument("kind", choices=outreach.KINDS)
+    p.add_argument("--at", help='local time of the call or interview: "2027-01-15 14:00"')
+    p.add_argument("--minutes", type=int)
+    p.add_argument("--where", default="", help="place or meeting link")
+    p.add_argument("--lang", choices=("vi", "en"))
+    p.add_argument("--replace", action="store_true", help="write an existing draft again")
+    p = command("offer", cmd_offer)
+    p.add_argument("cand", **one)
+    p.add_argument("--approve", action="store_true", help="only after the user has said yes to these exact terms")
+
+    # plan, cost and report
+    p = command("plan", cmd_plan)
+    p.add_argument("--opened", help=f"day the requisition was opened: {day}")
+    p.add_argument("--target", help=f"day it should be filled by: {day}")
+    p.add_argument("--headcount", type=int)
+    p.add_argument("--salary-min", type=int, help="approved band, per month, full VND")
+    p.add_argument("--salary-max", type=int)
+    p.add_argument("--basis", choices=plan.BASES)
+    p = command("source", cmd_source)
+    p.add_argument("source", choices=decisions.SOURCES)
+    p.add_argument("cand", nargs="*", type=candidate)
+    p.add_argument("--rest", action="store_true", help="every candidate without a source yet")
+    p = command("cost", cmd_cost)
+    p.add_argument("category", nargs="?", choices=recruiting.CATEGORIES)
+    p.add_argument("--amount", type=float, help="VND")
+    p.add_argument("--hours", type=float)
+    p.add_argument("--rate", type=float, help="cost of one hour, VND")
+    p.add_argument("--channel", choices=decisions.SOURCES)
+    p.add_argument("--on", help=day)
+    p.add_argument("--note", default="")
+    p.add_argument("--void", type=int, metavar="ID", help="cancel an entry")
+    p = command("report", cmd_report, req=False, aliases=["funnel"])
+    p.add_argument("req", nargs="?", type=requisition, help="requisition id; leave out for all of them")
+    return ap
+
+
+def main():
+    args = parser().parse_args()
+    args.run(args)
 
 
 if __name__ == "__main__":

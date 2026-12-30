@@ -33,6 +33,13 @@ def money(n) -> str:
     return f"{round(n):,}".replace(",", ".") + " đồng"
 
 
+class VND(int):
+    """An amount: reads as "3.500.000 đồng" in text, and stays a number in Excel."""
+
+    def __str__(self) -> str:
+        return money(int(self))
+
+
 def update(run: Path, opened=None, target=None, headcount=None, low=None, high=None, basis=None) -> dict:
     d = load(run)
     if opened:

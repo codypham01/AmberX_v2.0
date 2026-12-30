@@ -25,6 +25,7 @@ import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from pathlib import Path
 
 TEXT_TYPES = {".pdf", ".docx", ".txt", ".md"}
@@ -263,7 +264,11 @@ def _iter_zip(path: Path, key: str):
             if ext == ".zip":
                 yield f"{key}::{name}", ".zip-nested", None  # nested archives are not opened
                 continue
-            data = z.read(info)
+            try:
+                data = z.read(info)
+            except (RuntimeError, NotImplementedError, zipfile.BadZipFile, zlib.error, OSError):  # RuntimeError: password-protected
+                yield f"{key}::{name}", "zip_member_unreadable", None
+                continue
             yield f"{key}::{name}", ext, (lambda d=data: d)
 
 
@@ -279,7 +284,8 @@ def ingest_cvs(run: Path, cfg: dict | None = None) -> list[dict]:
     results = []
     for key, ext, read in iter_sources(raw):
         if read is None or ext not in CV_TYPES:
-            status = {".zip": "read_failed", "too_large": "too_large", "unsafe_path": "unsafe_path"}.get(ext, "unsupported")
+            status = {".zip": "read_failed", "too_large": "too_large", "unsafe_path": "unsafe_path",
+                      "zip_member_unreadable": "password-protected or damaged file in a ZIP; unzip it first"}.get(ext, "unsupported")
             results.append({"candidate_id": None, "status": status, "ext": ext})
             continue
         cid = by_src.get(key)
@@ -324,6 +330,14 @@ def ingest_jd(run: Path) -> Path | None:
     files = sorted(p for p in jd_dir.iterdir() if p.is_file() and p.suffix.lower() in JD_TYPES and p.name != "jd.md")
     if not files:
         return (jd_dir / "jd.md") if (jd_dir / "jd.md").exists() else None
+    parts = []
+    for f in files:
+        try:
+            parts.append(clean(extract_text(f.read_bytes(), f.suffix.lower())))
+        except Exception as e:  # noqa: BLE001 - a damaged or locked file, whatever the library calls it
+            raise ValueError(f"cannot read the JD file {f.name} ({type(e).__name__}); save it again or paste the text into a .txt") from None
+        if not parts[-1].strip():
+            raise ValueError(f"no text in the JD file {f.name}: it is probably a scan; paste the text into a .txt instead")
     target = jd_dir / "jd.md"
-    target.write_text("\n\n".join(clean(extract_text(f.read_bytes(), f.suffix.lower())) for f in files), encoding="utf-8")
+    target.write_text("\n\n".join(parts), encoding="utf-8")
     return target

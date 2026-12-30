@@ -22,8 +22,8 @@ OUT_REPORT: Path
 VAULT_NAMES: list = []
 FORMULA: dict = {}  # tunable parameters, see ../scoring/README.md; set by main() or set_formula()
 
-DEFAULT_REPORT_NOTE = ("> ⚠️ **DỮ LIỆU GIẢ LẬP.** JD, CV và output của Claude trong báo cáo này đều do người làm pilot tự tạo, "
-                       "không phải người thật và không gọi Claude API thật. Mục đích là kiểm thử quy trình và công thức chấm điểm.")
+DEFAULT_REPORT_NOTE = ("> Claude chỉ đánh giá bằng chứng trên bản CV đã ẩn danh; điểm do engine tính. "
+                       "Khuyến nghị chỉ để tham khảo, recruiter là người quyết định.")
 
 METRIC_TYPES = {"experience", "technical_skills", "industry", "certification", "education", "language", "location",
                 "soft_skills", "custom"}
@@ -327,7 +327,8 @@ def compute(cand_id, analysis, prof, thresholds=None):
     for r, f in zip(CFG["mandatory_rules"], mf):
         if f["outcome"] == "failed_penalty":
             if F["score_penalty"]["enabled"]:
-                final *= (1 - r["penalty_pct"] / 100)
+                cut = 1 - r["penalty_pct"] / 100
+                final, lo, hi = final * cut, lo * cut, hi * cut
                 f["effect"] = f"điểm × (1 − {r['penalty_pct']}%)"
             else:
                 f["outcome"] = "warning"

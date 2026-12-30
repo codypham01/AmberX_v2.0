@@ -27,7 +27,7 @@ Mẫu: `- [nhãn] (ngày, nguồn, xN) Điều sai → cách đúng.` Nguồn l�
 
 - [chung] (2026-12-13, user, x1) Người dùng viết tắt tiếng Việt: "cb" = chuẩn bị, "marking" = chấm điểm (không phải marketing).
 - [chung] (2026-12-13, run, x1) Chat mở trong worktree hoặc từ `main` trên GitHub có thể là bản cũ. Không thấy `.claude/skills/amberx-screen` thì đang ở sai bản: dùng folder chính `AmberX_v2.0`.
-- [setup] (2026-12-13, run, x1) Máy này thiếu Tesseract (không đọc được CV scan, ảnh) và reportlab (không xuất được PDF). Chạy `doctor` để kiểm tra lại trước khi nhận CV scan.
+- [setup] (2026-12-13, run, x1) Máy này thiếu Tesseract (không đọc được CV scan, ảnh). Chạy `doctor` để kiểm tra lại trước khi nhận CV scan.
 - [prepare] (2026-12-10, run, x1) CV không có nhãn "Họ tên:" dễ đoán sai tên. Nhờ người dùng thêm `candidates.csv` (file,full_name) ngay từ đầu để khỏi chạy lại.
 - [jd] (2026-12-10, run, x1) `score_penalty` trừ cố định dù chỉ thiếu 0,6 năm. Ngưỡng mềm thì đề xuất `warning_only` ở Gate 1.
 - [assess] (2026-12-10, run, x1) Tự khai một câu ("đã làm S/4HANA") không có dự án, năm, vai trò → ghi `unknown`, không ghi `met`.

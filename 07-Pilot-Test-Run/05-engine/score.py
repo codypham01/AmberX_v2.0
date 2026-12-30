@@ -23,6 +23,10 @@ sys.path.insert(0, str(ROOT.parent / ".claude" / "skills" / "amberx-screen" / "s
 import formula as fm  # noqa: E402
 import score as engine  # noqa: E402
 
+engine.DEFAULT_REPORT_NOTE = (
+    "> ⚠️ **DỮ LIỆU GIẢ LẬP.** JD, CV và output của Claude trong báo cáo này đều do người làm pilot tự tạo, "
+    "không phải người thật và không gọi Claude API thật. Mục đích là kiểm thử quy trình và công thức chấm điểm.")
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()

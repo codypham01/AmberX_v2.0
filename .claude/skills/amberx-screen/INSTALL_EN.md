@@ -48,8 +48,9 @@ This writes `amberx.local.json` (git-ignored, never pushed) and runs `doctor`. *
 
 | Field | Used for |
 |---|---|
-| `company_display_name`, `office_location` | Job posts |
-| `email_signature`, `timezone` | Reserved for letters and scheduling (not used in 2.0) |
+| `company_display_name` | Job posts, emails and the offer letter |
+| `email_signature` | Signature on emails and the offer letter |
+| `timezone` | Times in invitations and calendar files (default `Asia/Ho_Chi_Minh`) |
 | `decided_by_label` | Written into decisions and Gate 1 (default `recruiter`; no real name needed) |
 | `integrations` | `auto` / `file` / `off` per function: `job_posting`, `email`, `calendar`, `cv_source` |
 | `runs_dir` | Keep run data in a folder other than `runs/` |

@@ -48,8 +48,9 @@ Lệnh này tạo `amberx.local.json` (đã gitignore, không lên GitHub) rồi
 
 | Trường | Dùng cho |
 |---|---|
-| `company_display_name`, `office_location` | Tin tuyển dụng |
-| `email_signature`, `timezone` | Dự phòng cho thư và lịch (chưa dùng ở 2.0) |
+| `company_display_name` | Tin tuyển dụng, email và thư offer |
+| `email_signature` | Chữ ký cuối email và thư offer |
+| `timezone` | Giờ trong thư mời và file lịch (mặc định `Asia/Ho_Chi_Minh`) |
 | `decided_by_label` | Ghi vào quyết định và Gate 1 (mặc định `recruiter`, không cần tên thật) |
 | `integrations` | `auto` / `file` / `off` cho từng chức năng: `job_posting`, `email`, `calendar`, `cv_source` |
 | `runs_dir` | Để dữ liệu chạy ở thư mục khác ngoài `runs/` |

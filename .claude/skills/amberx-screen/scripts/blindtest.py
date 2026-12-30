@@ -16,6 +16,8 @@ import json
 import statistics
 from pathlib import Path
 
+import anonymize
+
 MIN_CVS, MIN_RATERS, MARGIN = 10, 2, 0.05
 
 
@@ -56,10 +58,7 @@ def spearman(a: dict, b: dict) -> float | None:
 
 def read_ranks(path: Path) -> tuple[dict, list[str]]:
     ranks, errs = {}, []
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        text = fh.read()
-    delim = ";" if text.split("\n", 1)[0].count(";") > text.split("\n", 1)[0].count(",") else ","  # Excel in a VN locale
-    for row in csv.DictReader(text.splitlines(), delimiter=delim):
+    for row in anonymize.read_csv(path):
         cid, val = (row.get("candidate_id") or "").strip(), (row.get("rank") or "").strip().replace(",", ".")
         if not cid:
             continue

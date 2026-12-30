@@ -294,6 +294,13 @@ def looks_like_name(line: str) -> bool:
             and all(w[0].isupper() for w in toks if w[0].isalpha()))
 
 
+def read_csv(path: Path) -> list[dict]:
+    """Rows of a CSV saved by hand or by Excel, which writes ";" instead of "," on a Vietnamese Windows."""
+    text = path.read_text(encoding="utf-8-sig")
+    head = text.split("\n", 1)[0]
+    return list(csv.DictReader(text.splitlines(), delimiter=";" if head.count(";") > head.count(",") else ","))
+
+
 def load_csv_names(run: Path, vault: dict) -> dict:
     p = run / "01-input" / "candidates.csv"
     if not p.exists():
@@ -306,12 +313,11 @@ def load_csv_names(run: Path, vault: dict) -> dict:
         if src:
             base.setdefault(re.split(r"::|/", src)[-1], []).append(k)
     out = {}
-    with p.open(encoding="utf-8-sig", newline="") as fh:
-        for row in csv.DictReader(fh):
-            key = (row.get("file") or "").strip().replace("\\", "/")
-            cid = by_src.get(key) or (base[key][0] if len(base.get(key, [])) == 1 else None)
-            if cid and (row.get("full_name") or "").strip():
-                out[cid] = row["full_name"].strip()
+    for row in read_csv(p):
+        key = (row.get("file") or "").strip().replace("\\", "/")
+        cid = by_src.get(key) or (base[key][0] if len(base.get(key, [])) == 1 else None)
+        if cid and (row.get("full_name") or "").strip():
+            out[cid] = row["full_name"].strip()
     return out
 
 

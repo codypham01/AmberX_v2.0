@@ -6,65 +6,56 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>AmberX</title>
 <style>
-:root{color-scheme:light;--page:#f7f6f3;--card:#fff;--ink:#1c1a17;--mute:#66615a;--line:#e5e2dc;--mark:#a8590a;--range:#ecd3b4;--soft:#fbf1e4;--focus:#257de0;
- --good:#006c10;--warn:#8a5a00;--bad:#b3261e}
-:root[data-theme=dark]{color-scheme:dark;--page:#110f0d;--card:#1b1916;--ink:#f0ede8;--mute:#a39d94;--line:#33302b;--mark:#e0992a;--range:#5a4322;--soft:#2a2117;--focus:#6aabf1;
- --good:#53c556;--warn:#f0b83c;--bad:#ff8a80}
-*{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
-button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1360px;margin:0 auto;padding:24px 20px 64px}
-header{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
-h1{font-size:26px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em;text-wrap:balance}
-h2{font-size:19px;margin:0}h3{font-size:14px;margin:22px 0 8px}
-p{margin:0 0 8px}.mute{color:var(--mute)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums}
+/*__AMBERX_THEME__*/
 .btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px}
 .btn:hover{border-color:var(--mute)}.btn[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+header{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.funnel{display:flex;flex-wrap:wrap;margin:20px 0 0;padding:0;list-style:none;border-block:1px solid var(--line)}
-.funnel li{flex:1 1 110px;padding:12px 14px 12px 0}.funnel b{display:block;font-size:24px;line-height:1.2}
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px 16px;margin:20px 0 0;padding:16px 20px;list-style:none}
+.funnel b{display:block;font-size:26px;line-height:1.2}.funnel .track{margin:6px 0 5px;height:6px}
 .bar{margin:18px 0 14px}
 .bar input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;min-height:36px;width:190px}
 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
-.list{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.list li{display:grid;grid-template-columns:36px minmax(0,1fr);border-top:1px solid var(--line)}
+.list{list-style:none;margin:0;padding:0;overflow:hidden}
+.list li{display:grid;grid-template-columns:40px minmax(0,1fr);border-top:1px solid var(--line)}
 .list li:first-child{border-top:0}.list li.on{background:var(--soft)}
 .list label{display:grid;place-items:center;cursor:pointer}.list input{width:17px;height:17px;accent-color:var(--mark)}
-.pick{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 14px 12px 0;cursor:pointer}
+.pick{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 16px 13px 0;cursor:pointer}
+.list li:not(.on):hover{background:color-mix(in srgb,var(--soft) 45%,transparent)}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.top b{font-size:15px}.top .s{font-size:18px;font-weight:650}
+.top b{font-size:15px}.top .s{font-size:19px;font-weight:650}
 .track{position:relative;height:8px;margin:7px 0;background:var(--line);border-radius:4px}
-.track i{position:absolute;inset-block:0;border-radius:4px}.track .r{background:var(--range)}.track .v{left:0;background:var(--mark);border-radius:0 4px 4px 0}
+.track i{position:absolute;inset-block:0;border-radius:4px}.track .r{background:var(--range)}.track .v{left:0;background:var(--mark)}
 .track .t{width:2px;background:var(--ink);inset-block:-3px;border-radius:0}
-.meta{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;color:var(--mute)}
-.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.detail{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute);align-items:center}
+.meta>.warn{color:var(--warn)}.meta>.bad{color:var(--bad)}.meta>.good{color:var(--good)}
+.detail{padding:20px 24px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin}
+.total{font-size:34px;font-weight:650;line-height:1.1}.total small{font-size:15px;font-weight:400;color:var(--mute)}
 .box{background:var(--soft);border-radius:8px;padding:10px 14px;margin:14px 0}.box p:last-child{margin:0}
-details{border-top:1px solid var(--line);padding:9px 0}summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
 summary .top::after{content:"+";color:var(--mute);width:12px;text-align:right}details[open] summary .top::after{content:"–"}
-summary .top span:first-child{flex:1}
-blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--mark);overflow-wrap:anywhere}blockquote small{display:block;color:var(--mute)}
+summary .top span:first-child{flex:1}summary .pts{min-width:38px;text-align:right}
+blockquote{margin:8px 0;padding:2px 0 2px 12px;border-left:2px solid var(--mark);overflow-wrap:anywhere}blockquote small{display:block;color:var(--mute)}
 ul,ol{margin:0;padding-left:20px}li{margin:4px 0}.list li,.funnel li{margin:0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
-.sim{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:16px}
+.sim{padding:16px 20px;margin-bottom:16px}
 .sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 24px;margin:12px 0}
 .sliders label span{display:flex;justify-content:space-between;gap:8px}.sliders input{width:100%;accent-color:var(--mark)}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:480px}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-top:1px solid var(--line)}thead th{border:0}
-.empty{padding:28px 18px;color:var(--mute)}[hidden]{display:none!important}
-@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.detail{position:static;max-height:none}}
-@media print{:root{--page:#fff}.bar,.sim,.noprint{display:none!important}.grid{display:block}.detail{position:static;max-height:none;border:0;padding:20px 0;overflow:visible}.list{break-inside:avoid}}
+.detail table{min-width:480px}.empty{padding:28px 18px;color:var(--mute)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.detail{position:static;max-height:none;padding:18px 16px}}
+@media print{.bar,.sim{display:none!important}.grid{display:block}.detail{position:static;max-height:none;border:0;padding:20px 0;overflow:visible}.list{break-inside:avoid}}
 </style>
 </head>
 <body>
 <div class="wrap">
+<p class="brand">AmberX</p>
 <header><div><h1 id="title"></h1><p class="mute small" id="sub"></p></div>
 <div class="row noprint"><button class="btn" id="theme"></button><button class="btn" id="print"></button></div></header>
 <p class="small mute" id="note"></p>
-<ul class="funnel" id="funnel"></ul>
+<ul class="funnel card" id="funnel"></ul>
 <div class="bar row"><input type="search" id="q"><span class="row" id="chips"></span><button class="btn" id="simBtn" aria-pressed="false" aria-controls="sim"></button><button class="btn" id="cmpBtn" hidden></button></div>
-<section class="sim" id="sim" hidden></section>
-<main class="grid"><div><ul class="list" id="list"></ul><p class="small mute" id="legend" style="margin-top:10px"></p></div><section class="detail" id="detail" tabindex="-1" aria-live="polite"></section></main>
+<section class="sim card" id="sim" hidden></section>
+<main class="grid"><div><ul class="list card" id="list"></ul><p class="small mute" id="legend" style="margin-top:10px"></p></div><section class="detail card" id="detail" tabindex="-1" aria-live="polite"></section></main>
 </div>
 <script type="application/json" id="data">__AMBERX_DATA__</script>
 <script>
@@ -74,30 +65,24 @@ const VI = D.lang !== "en";
 const T = VI ? {
   title:"Báo cáo sàng lọc", theme:"Sáng / tối", print:"In", search:"Tìm CAND-…", all:"Tất cả", sim:"Thử trọng số", cmp:"So sánh", back:"Quay lại",
   legend:"Thanh đậm là điểm đã chắc. Khi còn tiêu chí chưa rõ, vạch đứng là điểm hiện tại và phần nhạt là khoảng điểm có thể tới sau khi hỏi thêm.",
-  data:"tiêu chí có dữ liệu", conf:"Tin cậy", none:"Không có ứng viên nào khớp bộ lọc.", blocked:"Chưa chấm, cần sửa CV gốc vì còn thông tin cá nhân",
+  data:"tiêu chí có dữ liệu", conf:"Tin cậy", range:"khoảng", none:"Không có ứng viên nào khớp bộ lọc.", blocked:"Chưa chấm, cần sửa CV gốc vì còn thông tin cá nhân",
   review:"Cần người xem", crit:"Vì sao có điểm này", rules:"Yêu cầu bắt buộc", strong:"Điểm mạnh", concern:"Lo ngại có bằng chứng", ask:"Câu hỏi khi gọi",
   copy:"Chép câu hỏi", copied:"Đã chép", call:"Từ cuộc gọi sàng lọc", conflict:"Khác với CV, cần kiểm tra", said:"ứng viên nói", cv:"CV", weight:"trọng số",
   decision:"Quyết định của recruiter", nodec:"Chưa có quyết định. Máy không tự loại ai.", noquote:"Chưa có thông tin trong CV. Đây không phải điểm trừ, hãy hỏi khi gọi.",
-  simNote:"Chỉ để xem thử, không lưu. Muốn đổi thật, hãy duyệt lại tiêu chí rồi chấm lại.", reset:"Về trọng số đã duyệt", simOn:"Đang xem thử trọng số", moved:"hạng gốc",
-  C:{high:"Cao",medium:"Trung bình",low:"Thấp"}, B:{excellent:"Xuất sắc",strong:"Mạnh",good:"Tốt",moderate:"Trung bình",low:"Thấp",needs_review:"Cần xem xét"},
-  S:{matched:"Đạt",partially_matched:"Đạt một phần",not_matched:"Không đạt",unknown:"Chưa rõ",met:"Đạt",not_met:"Không đạt"},
-  P:{cv_explicit:"Có trong CV",ai_inferred:"AI suy luận",candidate_stated:"Ứng viên nói khi gọi",missing:""},
-  Dn:{shortlist:"Vào shortlist",advance:"Đi tiếp",hold:"Tạm giữ",reject:"Từ chối",offer:"Offer",hired:"Đã tuyển",withdrawn:"Ứng viên rút"}
+  simNote:"Chỉ để xem thử, không lưu. Muốn đổi thật, hãy duyệt lại tiêu chí rồi chấm lại.", reset:"Về trọng số đã duyệt", simOn:"Đang xem thử trọng số", moved:"hạng gốc"
 } : {
   title:"Screening report", theme:"Light / dark", print:"Print", search:"Find CAND-…", all:"All", sim:"Try weights", cmp:"Compare", back:"Back",
   legend:"The solid bar is the settled score. While some criteria are unknown, the tick is the current score and the pale part is where it could land after asking.",
-  data:"criteria with data", conf:"Confidence", none:"No candidate matches the filter.", blocked:"Not scored: the source CV still holds personal details",
+  data:"criteria with data", conf:"Confidence", range:"range", none:"No candidate matches the filter.", blocked:"Not scored: the source CV still holds personal details",
   review:"Needs a person", crit:"Why this score", rules:"Mandatory requirements", strong:"Strengths", concern:"Concerns with evidence", ask:"Questions for the call",
   copy:"Copy questions", copied:"Copied", call:"From the screening call", conflict:"Differs from the CV, check", said:"candidate said", cv:"CV", weight:"weight",
   decision:"Recruiter's decision", nodec:"No decision yet. The machine rejects no one.", noquote:"The CV does not say. This is not a negative; ask on the call.",
-  simNote:"A preview only, nothing is saved. To change it for real, approve the criteria again and re-score.", reset:"Back to approved weights", simOn:"Previewing weights", moved:"original rank",
-  C:{high:"High",medium:"Medium",low:"Low"}, B:{excellent:"Excellent",strong:"Strong",good:"Good",moderate:"Moderate",low:"Low",needs_review:"Needs review"},
-  S:{matched:"Met",partially_matched:"Partly met",not_matched:"Not met",unknown:"Unknown",met:"Met",not_met:"Not met"},
-  P:{cv_explicit:"In the CV",ai_inferred:"Inferred by AI",candidate_stated:"Said on the call",missing:""},
-  Dn:{shortlist:"Shortlisted",advance:"Advanced",hold:"On hold",reject:"Rejected",offer:"Offer",hired:"Hired",withdrawn:"Withdrawn"}
+  simNote:"A preview only, nothing is saved. To change it for real, approve the criteria again and re-score.", reset:"Back to approved weights", simOn:"Previewing weights", moved:"original rank"
 };
+Object.assign(T, {C: D.words.confidence, B: D.words.band, S: D.words.state, P: D.words.source, Dn: D.words.decision});
 const ICON = {matched:"✓",met:"✓",partially_matched:"◐",not_matched:"✕",not_met:"✕",unknown:"?"};
 const TONE = {matched:"good",met:"good",partially_matched:"warn",not_matched:"bad",not_met:"bad",unknown:"mute"};
+const DTONE = D.decisionTone;
 const MR = {passed:0,warning:1,failed_penalty:2,failed_hard:3};
 const fmt = n => (Math.round(n * 10) / 10).toLocaleString(VI ? "vi-VN" : "en-US");
 function el(tag, props, ...kids) {
@@ -124,7 +109,7 @@ function rescore(c) {
     if (!i.excluded && used) s += i.raw * w / used;
     if (total) { const k = i.state === "unknown"; lo += k ? 0 : i.raw * w / total; hi += k ? 100 * w / total : i.raw * w / total; }
   }
-  s *= c.factor;
+  s *= c.factor; lo *= c.factor; hi *= c.factor;
   if (c.mandatory === "failed_hard") { s = Math.min(s, D.ceiling); lo = Math.min(lo, D.ceiling); hi = Math.min(hi, D.ceiling); }
   return {c, score: s, range: c.range && hi > lo ? [lo, hi] : null, band: c.needsReview ? "needs_review" : bandOf(s)};
 }
@@ -156,11 +141,11 @@ function drawList() {
       el("span", {className: "top"}, el("b", {}, `#${r.rank} ${c.id}`),
         el("span", {className: "num"}, el("span", {className: "s"}, fmt(r.score)), r.range ? el("span", {className: "small mute"}, ` ${fmt(r.range[0])}–${fmt(r.range[1])}`) : null)),
       track(r.score, r.range),
-      el("span", {className: "meta"}, el("span", {}, T.B[r.band]), el("span", {}, `${c.known} ${T.data}`), el("span", {}, `${T.conf}: ${T.C[c.confidence]}`),
+      el("span", {className: "meta"}, el("span", {className: r.band === "needs_review" ? "chip warn" : "chip"}, T.B[r.band]), el("span", {}, `${c.known} ${T.data}`), el("span", {}, `${T.conf}: ${T.C[c.confidence]}`),
         c.mandatory === "failed_hard" ? el("span", {className: "bad"}, "✕ " + T.rules) : null,
         c.before ? el("span", {}, "☎ " + `${fmt(c.before.overall_score)} → ${fmt(c.score)}`) : null,
         c.conflicts.length ? el("span", {className: "warn"}, "! " + T.conflict) : null,
-        c.decision ? el("span", {className: "good"}, "● " + T.Dn[c.decision.decision]) : null,
+        c.decision ? el("span", {className: "chip " + (DTONE[c.decision.decision] || "")}, T.Dn[c.decision.decision]) : null,
         simulated() && r.rank !== c.rank ? el("span", {className: "warn"}, `${T.moved} #${c.rank}`) : null));
     b.setAttribute("aria-current", String(sel === c.id));
     return el("li", {className: sel === c.id && !comparing ? "on" : ""}, el("label", {}, box), b);
@@ -180,7 +165,8 @@ function drawDetail() {
   if (comparing) return drawCompare();
   const r = ranked().find(x => x.c.id === sel);
   if (!r) return box.replaceChildren(el("p", {className: "mute"}, T.none));
-  const c = r.c, kids = [el("div", {className: "top"}, el("h2", {}, `#${r.rank} ${c.id}`), el("span", {className: "s num"}, `${fmt(r.score)}/100 · ${T.B[r.band]}`))];
+  const c = r.c, kids = [el("div", {className: "top"}, el("h2", {}, `#${r.rank} ${c.id}`), el("span", {className: r.band === "needs_review" ? "chip warn" : "chip"}, T.B[r.band])),
+    el("p", {className: "total num"}, fmt(r.score), el("small", {}, "/100", r.range ? ` · ${T.range} ${fmt(r.range[0])}–${fmt(r.range[1])}` : ""))];
   if (simulated()) kids.push(el("p", {className: "warn small"}, "! " + T.simOn));
   if (c.review.length) kids.push(el("div", {className: "box"}, el("p", {}, el("b", {}, T.review)), list(c.review)));
   if (c.before || c.logistics.length) kids.push(el("h3", {}, T.call),
@@ -189,7 +175,7 @@ function drawDetail() {
   if (c.conflicts.length) kids.push(el("div", {className: "box"}, el("p", {className: "warn"}, "! " + T.conflict), list(c.conflicts.map(x =>
     `${(crit[x.criterion_id] || {}).name || x.rule_id || x.field}: ${T.cv} ${T.S[x.cv_state] || x.cv_state}, ${T.said} ${T.S[x.call_state] || x.call_state} (“${x.quote}”)`))));
   kids.push(el("h3", {}, T.crit), ...c.items.map(i => el("details", {},
-    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute"}, ` · ${weights[i.id]}% ${T.weight}`)), state(i.state), el("span", {className: "num"}, fmt(i.raw))),
+    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute"}, ` · ${weights[i.id]}% ${T.weight}`)), state(i.state), el("span", {className: "num pts"}, fmt(i.raw))),
       track(i.state === "unknown" ? 0 : i.raw, null)),
     i.text ? el("p", {}, i.text) : null,
     i.quotes.length ? i.quotes.map(q => el("blockquote", {}, `“${q.q}”`, el("small", {}, q.at))) : el("p", {className: "mute small"}, T.noquote),
@@ -202,7 +188,7 @@ function drawDetail() {
     b.onclick = () => { const a = el("textarea", {value: c.questions.map((x, i) => `${i + 1}. ${x}`).join("\n")}); document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); b.focus(); b.textContent = T.copied; setTimeout(() => b.textContent = T.copy, 1500); };
     kids.push(el("h3", {}, T.ask), el("ol", {}, c.questions.map(x => el("li", {}, x))), el("p", {style: "margin-top:10px"}, b));
   }
-  kids.push(el("h3", {}, T.decision), el("p", {}, c.decision ? `${T.Dn[c.decision.decision]}: ${c.decision.reason}` : T.nodec));
+  kids.push(el("h3", {}, T.decision), el("p", {}, c.decision ? el("span", {className: "chip " + (DTONE[c.decision.decision] || "")}, T.Dn[c.decision.decision]) : T.nodec, c.decision ? " " + c.decision.reason : null));
   box.replaceChildren(...kids.filter(Boolean));
   box.scrollTop = 0;
 }
@@ -223,7 +209,7 @@ document.documentElement.lang = VI ? "vi" : "en";
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 document.title = `${D.req} · ${T.title}`;
 $("title").textContent = D.title || D.req; $("sub").textContent = [D.req, T.title, D.date, D.formula].filter(Boolean).join(" · "); $("note").textContent = D.note;
-$("funnel").replaceChildren(...D.funnel.map(([k, n]) => el("li", {}, el("b", {className: "num"}, String(n)), el("span", {className: "small mute"}, k))));
+$("funnel").replaceChildren(...D.funnel.map(([k, n]) => el("li", {}, el("b", {className: "num"}, String(n)), track(D.funnel[0][1] ? 100 * n / D.funnel[0][1] : 0, null), el("span", {className: "small mute"}, k))));
 $("legend").textContent = T.legend + (D.blocked.length ? ` ${T.blocked}: ${D.blocked.join(", ")}.` : "");
 $("theme").textContent = T.theme; $("theme").onclick = () => { const d = document.documentElement.dataset; d.theme = d.theme === "dark" ? "light" : "dark"; };
 $("print").textContent = T.print; $("print").onclick = () => { document.querySelectorAll("details").forEach(d => d.open = true); print(); };

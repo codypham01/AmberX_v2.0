@@ -19,16 +19,21 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+import dashboard
 import decisions as dec
 import funnel
+import office
 import plan
+from labels import say
 
 EXTERNAL = {"job_ad": "Phí đăng tin", "agency": "Dịch vụ săn người", "referral_bonus": "Thưởng giới thiệu", "event": "Sự kiện, hội chợ",
             "tool": "Công cụ, phần mềm", "background_check": "Kiểm tra lý lịch", "travel": "Đi lại", "other": "Khác"}
 INTERNAL = {"recruiter_time": "Thời gian recruiter", "interviewer_time": "Thời gian người phỏng vấn", "training": "Đào tạo tuyển dụng",
             "admin": "Hành chính"}
 CATEGORIES = {**EXTERNAL, **INTERNAL}
-SMALL = funnel.SMALL
+SMALL, SMALL_MARK, LATE_MARK = funnel.SMALL, " ⚠️ mẫu nhỏ", " ⚠️ quá hạn"
+FUNNEL, KEY = "Phễu", "Chỉ số chính"
+GONE = ("reject", "declined", "withdrawn")
 SPANS = (("Nhận CV → shortlist", "received", "shortlisted"), ("Shortlist → phỏng vấn", "shortlisted", "interviewed"),
          ("Phỏng vấn → offer", "interviewed", "offered"), ("Offer → ứng viên nhận", "offered", "accepted"),
          ("Time to hire: nhận CV → nhận offer", "received", "accepted"), ("Nhận offer → đi làm", "accepted", "hired"))
@@ -129,7 +134,7 @@ def collect(runs: list[Path], today: dt.date | None = None) -> dict:
     spans, month = defaultdict(list), defaultdict(lambda: defaultdict(int))
     by_cat, rows, fill = defaultdict(int), [], []
     scores = {"all": [], "shortlisted": []}
-    failed = answered = took = bad_dates = 0
+    failed = answered = took = hires = bad_dates = 0
     for run in runs:
         v, log, src = funnel.vault(run), funnel.log(run), funnel.sources(run)
         rp = run / "06-output" / "ranking.json"
@@ -157,8 +162,9 @@ def collect(runs: list[Path], today: dt.date | None = None) -> dict:
                         spans[name].append((d[b] - d[a]).days)
                     else:
                         bad_dates += 1
-            if "accepted" in d:
-                taken.append(d["accepted"])
+            # Someone who accepted and then pulled out did not fill the job; a start date alone means they accepted.
+            if recs and recs[-1]["decision"] not in GONE and ("accepted" in d or "hired" in d):
+                taken.append(d.get("accepted") or d["hired"])
             s = scored.get(cid)
             if s and isinstance(s.get("overall_score"), (int, float)):
                 scores["all"].append(s["overall_score"])
@@ -169,6 +175,7 @@ def collect(runs: list[Path], today: dt.date | None = None) -> dict:
             by_cat[x["category"]] += x["amount"]
             if x.get("channel"):
                 chan[x["channel"]]["cost"] += x["amount"]
+        hires += len(taken)
         need, opened = pl.get("headcount") or 1, pl.get("opened_at")
         done = len(taken) >= need
         days = None
@@ -179,28 +186,22 @@ def collect(runs: list[Path], today: dt.date | None = None) -> dict:
                 fill.append(days)
             elif done:
                 bad_dates += 1
-        rows.append({"req": run.name, "steps": [n_level[s] for s in funnel.STEPS], "need": need, "filled": done, "days": days,
+        rows.append({"req": run.name, "steps": [n_level[s] for s in funnel.STEPS], "taken": len(taken), "need": need, "filled": done, "days": days,
                      "late": bool(not done and pl.get("target_date") and pl["target_date"] < today.isoformat()),
                      "cost": sum(x["amount"] for x in cost)})
     ext, inn = sum(by_cat[c] for c in EXTERNAL), sum(by_cat[c] for c in INTERNAL)
     steps = [(s, sum(r["steps"][i] for r in rows)) for i, s in enumerate(funnel.STEPS)]
-    n = dict(steps)
     return {"reqs": rows, "steps": steps, "channels": {k: dict(x) for k, x in chan.items()},
             "fill": spread(fill), "spans": [(name, spread(spans[name])) for name, _, _ in SPANS],
             "months": {m: dict(x) for m, x in sorted(month.items())}, "categories": {c: by_cat[c] for c in CATEGORIES if by_cat[c]},
-            "external": ext, "internal": inn, "hires": n["accepted"], "cph": (ext + inn) / n["accepted"] if n["accepted"] else None,
+            "external": ext, "internal": inn, "hires": hires, "cph": (ext + inn) / hires if hires else None,
             "answered": answered, "took": took, "bad_dates": bad_dates,
             "avg": {k: sum(x) / len(x) if x else None for k, x in scores.items()}, "failed": (failed, len(scores["all"]))}
 
 
 # ---------------------------------------------------------------- report
-SOURCE_VI = {"linkedin": "LinkedIn", "topcv": "TopCV", "vietnamworks": "VietnamWorks", "careerviet": "CareerViet", "itviec": "ITviec",
-             "facebook": "Facebook", "zalo": "Zalo", "topdev": "TopDev", "referral": "Giới thiệu", "website": "Website công ty",
-             "agency": "Săn người", "talent_pool": "Kho ứng viên", "other": "Khác", "unknown": "Chưa ghi nguồn"}
-
-
 def share(a: int, b: int, what: str) -> str:
-    return "-" if not b else f"{100 * a / b:.0f}% ({a}/{b} {what}){' ⚠️ mẫu nhỏ' if b < SMALL else ''}"
+    return "-" if not b else f"{100 * a / b:.0f}% ({a}/{b} {what}){SMALL_MARK if b < SMALL else ''}"
 
 
 def _num(x) -> str:
@@ -215,30 +216,30 @@ def tables(d: dict) -> list[tuple[str, list[list], str]]:
     for s, k in d["steps"]:
         rows.append([funnel.VI[s], k, "" if prev is None else share(k, prev, "ở bước trước")])
         prev = k
-    out.append(("Phễu", rows, "Tính theo bước xa nhất mỗi ứng viên đã tới, nên người đã có offer được tính là đã qua các bước trước đó."))
-    money = lambda x: "-" if x is None else plan.money(x)  # noqa: E731
+    out.append((FUNNEL, rows, "Tính theo bước xa nhất mỗi ứng viên đã tới, nên người đã có offer được tính là đã qua các bước trước đó."))
+    money = lambda x: "-" if x is None else plan.VND(round(x))  # noqa: E731
     total = d["external"] + d["internal"]
     late = sum(r["late"] for r in d["reqs"])
-    out.append(("Chỉ số chính", [
+    out.append((KEY, [
         ["Chỉ số", "Kết quả"],
         ["Tổng chi phí tuyển", money(total) if total else "chưa ghi chi phí"],
-        ["Chi phí mỗi người nhận offer (cost per hire)", (money(d["cph"]) + (" ⚠️ mẫu nhỏ" if d["hires"] < SMALL else "")) if total and d["hires"] else "-"],
+        ["Chi phí mỗi người nhận offer (cost per hire)", (str(money(d["cph"])) + (SMALL_MARK if d["hires"] < SMALL else "")) if total and d["hires"] else "-"],
         ["Tỷ lệ nhận offer", share(d["took"], d["answered"], "offer đã có trả lời")],
         ["Offer chưa có trả lời", n["offered"] - d["answered"]],
         ["Vị trí đã đủ người", f"{sum(r['filled'] for r in d['reqs'])}/{len(d['reqs'])}"],
         ["Vị trí quá hạn tuyển", late],
         ["Điểm trung bình: tất cả / vào shortlist", f"{_num(d['avg']['all'])} / {_num(d['avg']['shortlisted'])}"],
         ["Không đạt hoặc chưa rõ yêu cầu bắt buộc", share(d["failed"][0], d["failed"][1], "đã chấm")]],
-        "Cost per hire = (chi phí nội bộ + bên ngoài) / số người nhận offer. Chỉ đúng khi đã ghi đủ chi phí."))
+        "Cost per hire = (chi phí nội bộ + bên ngoài) / số người nhận offer. Người đã nhận rồi rút lui không được tính. Chỉ đúng khi đã ghi đủ chi phí."))
     rows = [["Khoảng thời gian (ngày)", "Trung vị", "90% trong vòng", "Số mẫu"]]
     for name, s in [("Time to fill: mở vị trí → đủ người", d["fill"]), *d["spans"]]:
-        rows.append([name, _num(s["median"]), _num(s["p90"]), f"{s['n']}{' ⚠️ mẫu nhỏ' if 0 < s['n'] < SMALL else ''}"])
+        rows.append([name, _num(s["median"]), _num(s["p90"]), f"{s['n']}{SMALL_MARK if 0 < s['n'] < SMALL else ''}"])
     out.append(("Thời gian", rows, "Chỉ tính bước có ghi ngày. Ngày nhận CV là ngày đưa CV vào AmberX."
                 + (f" Bỏ qua {d['bad_dates']} khoảng có ngày ngược." if d["bad_dates"] else "")))
     rows = [["Kênh", "CV", "Shortlist", "Offer", "Nhận offer", "CV vào shortlist", "Chi phí", "Chi phí mỗi CV shortlist", "Chi phí mỗi người nhận offer"]]
     for k, c in sorted(d["channels"].items(), key=lambda x: (x[0] == "unknown", -x[1]["shortlisted"], -x[1]["cvs"])):
         per = lambda b: money(c["cost"] / b) if c["cost"] and b else "-"  # noqa: E731
-        rows.append([SOURCE_VI.get(k, k), c["cvs"], c["shortlisted"], c["offered"], c["accepted"], share(c["shortlisted"], c["cvs"], "CV"),
+        rows.append([say("channel", k), c["cvs"], c["shortlisted"], c["offered"], c["accepted"], share(c["shortlisted"], c["cvs"], "CV"),
                      money(c["cost"]) if c["cost"] else "-", per(c["shortlisted"]), per(c["accepted"])])
     out.append(("Kênh tuyển", rows, "Chi phí theo kênh chỉ gồm khoản có ghi kênh."))
     if d["categories"]:
@@ -250,8 +251,8 @@ def tables(d: dict) -> list[tuple[str, list[list], str]]:
     for r in d["reqs"]:
         st = dict(zip(funnel.STEPS, r["steps"]))
         when = "chưa ghi ngày mở" if r["days"] is None else f"{r['days']} ngày"
-        rows.append([r["req"], st["received"], st["shortlisted"], st["offered"], f"{st['accepted']}/{r['need']}",
-                     f"Đủ người, {when}" if r["filled"] else f"Đang mở, {when}{' ⚠️ quá hạn' if r['late'] else ''}",
+        rows.append([r["req"], st["received"], st["shortlisted"], st["offered"], f"{r['taken']}/{r['need']}",
+                     f"Đủ người, {when}" if r["filled"] else f"Đang mở, {when}{LATE_MARK if r['late'] else ''}",
                      money(r["cost"]) if r["cost"] else "-"])
     out.append(("Từng vị trí", rows, ""))
     if d["months"]:
@@ -270,58 +271,64 @@ def markdown(tabs, title: str) -> str:
     return "\n".join(L)
 
 
-CSS = """:root{color-scheme:light dark;--bg:#f7f6f3;--card:#fff;--ink:#1b1a17;--mute:#66635c;--line:#e4e1da;--bar:#a8590a;--pale:#ece8e0}
-@media(prefers-color-scheme:dark){:root{--bg:#12110f;--card:#1b1a17;--ink:#f1eee8;--mute:#a5a096;--line:#34322d;--bar:#e0992a;--pale:#34322d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:1080px;margin:auto;padding:24px 16px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 10px}
-.mute{color:var(--mute);font-size:13px}section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;font-size:13px;color:var(--mute)}td{font-variant-numeric:tabular-nums}
-.f{display:grid;grid-template-columns:9rem 1fr 3rem;gap:6px 12px;align-items:center}.t{background:var(--pale);border-radius:4px;height:12px}
-.t i{display:block;height:12px;border-radius:4px;background:var(--bar)}.f b{text-align:right;font-variant-numeric:tabular-nums}
-@media print{section{break-inside:avoid}}"""
+CSS = """main{max-width:1120px;margin:auto}section{padding:18px 20px;margin:16px 0}section h2{margin-bottom:10px}section>p{margin:10px 0 0}
+th{font-weight:600;font-size:13px;color:var(--mute)}td{font-variant-numeric:tabular-nums}.n{text-align:right;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px 28px;margin:0}
+.tiles dt{color:var(--mute);font-size:13px}.tiles dd{margin:2px 0 0;font-size:22px;font-weight:650;line-height:1.3}.tiles small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.t{width:42%;vertical-align:middle}.t i{display:block;height:12px;border-radius:4px;background:var(--mark)}
+@media(max-width:600px){.t{width:26%}th,td{padding-right:12px}}@media print{section{break-inside:avoid}}"""
+
+
+def _cell(v) -> str:
+    """Escaped text; a warning mark becomes a chip."""
+    s = html.escape(str(v))
+    for mark in (SMALL_MARK, LATE_MARK):
+        s = s.replace(mark, f' <span class="chip warn">{mark.removeprefix(" ⚠️ ")}</span>')
+    return s
+
+
+def _table(rows: list[list], bars: list[int] | None = None) -> str:
+    """Numbers and amounts line up on the right. `bars`: one length per row, drawn after the first column."""
+    right = office.numeric(rows)
+    cls = lambda i: ' class="n"' if right[i] else ""  # noqa: E731
+    top = max(bars or [1]) or 1
+    out = "<thead><tr>" + "".join(('<th scope="col"></th>' if bars and i == 1 else "") + f'<th scope="col"{cls(i)}>{html.escape(str(c))}</th>'
+                                  for i, c in enumerate(rows[0])) + "</tr></thead><tbody>"
+    for k, r in enumerate(rows[1:]):
+        bar = f'<td class="t" aria-hidden="true"><i style="width:{100 * bars[k] / top:.1f}%"></i></td>' if bars else ""
+        out += "<tr>" + "".join((bar if i == 1 else "") + f"<td{cls(i)}>{_cell(c)}</td>" for i, c in enumerate(r)) + "</tr>"
+    return f'<div class="scroll"><table>{out}</tbody></table></div>'
+
+
+def _tiles(rows: list[list]) -> str:
+    """Name / value rows as figures: "50% (1/2 offer)" shows 50% large and the rest under it."""
+    out = ""
+    for name, value in rows[1:]:
+        big, _, rest = str(value).partition(" (")
+        if not rest and SMALL_MARK in big:
+            big, rest = big.replace(SMALL_MARK, ""), SMALL_MARK
+        out += f"<div><dt>{html.escape(name)}</dt><dd>{html.escape(big)}" + (f"<small>{_cell(rest.replace(')', '', 1))}</small>" if rest else "") + "</dd></div>"
+    return f'<dl class="tiles">{out}</dl>'
 
 
 def page(tabs, d: dict, title: str, today: dt.date) -> str:
-    e = lambda x: html.escape(str(x))  # noqa: E731
-    top = max([k for _, k in d["steps"]] + [1])
-    bars = "".join(f'<span>{e(funnel.VI[s])}</span><div class="t"><i style="width:{100 * k / top:.1f}%"></i></div><b>{k}</b>' for s, k in d["steps"])
     body = ""
-    for i, (head, rows, note) in enumerate(tabs):
-        t = "<tr>" + "".join(f'<th scope="col">{e(c)}</th>' for c in rows[0]) + "</tr>"
-        t += "".join("<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in rows[1:])
-        body += (f'<section><h2>{e(head)}</h2>' + (f'<div class="f" aria-hidden="true">{bars}</div><br>' if i == 0 else "")
-                 + f'<div class="scroll"><table>{t}</table></div>' + (f'<p class="mute">{e(note)}</p>' if note else "") + "</section>")
+    for head, rows, note in tabs:
+        inner = (_table(rows, [k for _, k in d["steps"]]) if head == FUNNEL else _tiles(rows) if head == KEY else _table(rows))
+        body += f'<section class="card"><h2>{html.escape(head)}</h2>{inner}' + (f'<p class="mute small">{html.escape(note)}</p>' if note else "") + "</section>"
     return (f'<!DOCTYPE html>\n<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
-            f"<title>Báo cáo tuyển dụng - {e(title)}</title><style>{CSS}</style></head><body><main><h1>Báo cáo tuyển dụng</h1>"
-            f'<p class="mute">{e(title)} · {today:%d/%m/%Y} · không có tên ứng viên</p>{body}</main></body></html>\n')
+            f"<title>Báo cáo tuyển dụng - {html.escape(title)}</title><style>{dashboard.theme()}{CSS}</style></head>"
+            f'<body><main class="wrap"><p class="brand">AmberX</p><h1>Báo cáo tuyển dụng</h1>'
+            f'<p class="mute small">{html.escape(title)} · {today:%d/%m/%Y} · không có tên ứng viên</p>{body}</main></body></html>\n')
 
 
 def excel(tabs, path: Path) -> bool:
-    try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Alignment, Font
-        from openpyxl.utils import get_column_letter
-    except ImportError:
+    wb = office.workbook()
+    if wb is None:
         return False
-    wb = Workbook()
-    wb.remove(wb.active)
     for head, rows, note in tabs:
-        ws = wb.create_sheet(head)
-        for r in rows:
-            ws.append(["'" + c if isinstance(c, str) and c[:1] in "=+@" else c for c in r])
-        for c in ws[1]:
-            c.font = Font(bold=True)
-        for i in range(len(rows[0])):
-            ws.column_dimensions[get_column_letter(i + 1)].width = min(45, max(len(str(r[i])) for r in rows) + 3)
-        for row in ws.iter_rows(min_row=2):
-            for c in row:
-                c.alignment = Alignment(wrap_text=True, vertical="top")
-        ws.freeze_panes = "A2"
-        if note:
-            ws.append([])
-            ws.append([note])
+        office.add_sheet(wb, head, rows, note=note)
     wb.save(path)
     return True
 
