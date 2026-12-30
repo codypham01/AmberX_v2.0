@@ -175,7 +175,7 @@ class Flow(unittest.TestCase):
         rec("CAND-002", "shortlist", "screening")
         rec("CAND-002", "reject", "interview")
         rec("CAND-003", "reject", "screening")
-        self.assertEqual([n for _, n in funnel.collect([self.run_dir])["steps"]], [5, 5, 2, 2, 1, 0])
+        self.assertEqual([n for _, n in funnel.collect([self.run_dir])["steps"]], [5, 5, 2, 2, 1, 0, 0])
 
     # ---- HTML
     def test_html_is_offline_safe_and_nameless(self):

@@ -49,7 +49,7 @@ Dữ liệu ghi trong B5 là đầu vào cho báo cáo 3.0 (vùng, nguồn, funn
 | Thư mời, thư từ chối, đề xuất lịch (C4, C5) | Spec 00 §4.2 đang để ngoài phạm vi; chờ quyết định |
 | Chốt công thức điểm (D1: phát hiện #2, #3, #8, #15) | Việc của người dùng; **không dùng điểm với ứng viên thật trước khi chốt** |
 | Hỏi luật sư (D3) | Bắt buộc trước khi dùng CV thật |
-| DB, dashboard, tìm lại ứng viên, offer | 3.0, cần dữ liệu tích luỹ |
+| DB, dashboard, tìm lại ứng viên | 3.0, cần dữ liệu tích luỹ |
 
 ## 6. Nâng cấp trong 2.0 (2026-12-29)
 
@@ -58,13 +58,17 @@ Vẫn là phiên bản 2.0. Công thức, trọng số và các luật khoá c�
 | Việc | Trước | Nay |
 |---|---|---|
 | Ẩn danh | Sót SĐT viết nhóm khác, năm sinh, tuổi, giới tính, hôn nhân, địa chỉ khi không có nhãn; giữ lại tên phường | Che cả khi không có nhãn; dòng còn đáng ngờ được báo số dòng để người xem trước (`LOOK FIRST`) |
+| Khối thông tin cá nhân đầu CV | Chỉ che các nhãn đã liệt kê | Che mọi dòng "Nhãn: giá trị", trừ nhãn về công việc |
 | Tiêu chí chưa rõ | `exclude_and_renormalize` ở từng tiêu chí không có tác dụng; gõ sai tên không báo lỗi; trộn `zero` với `exclude` bị sai mẫu số | Chạy đúng; tên lạ bị từ chối |
 | Quét lại output AI | Báo "đã che" nhưng thực tế không che | Che thật email, SĐT, link, số giấy tờ |
 | Sau cuộc gọi sàng lọc | Câu trả lời không quay lại hồ sơ | `calls`: phiếu gọi, ẩn danh ghi chú, cập nhật tiêu chí còn thiếu, hiện điểm trước và sau, báo chỗ khác với CV |
 | Độ tin cậy của thứ hạng (D2) | Chưa có cách đo | `blindtest`: so với xếp hạng mù của recruiter |
-| Phễu tuyển dụng | Chờ 3.0 | `funnel`, tính từ log quyết định, không cần DB |
+| Báo cáo tuyển dụng | Chờ 3.0 | `report`: phễu, time to fill, time to hire, cost per hire, tỷ lệ nhận offer, hiệu quả từng kênh, theo tháng. Không cần DB |
+| Đăng tin | Một bản nháp LinkedIn | `jobpost`: một nội dung, năm bản cho từng kênh; yêu cầu nào không có trong JD thì bị chặn |
+| Offer | Chỉ ghi quyết định | `offer`: so khung lương, thử việc, lương tối thiểu; ước tính thực nhận và chi phí công ty; duyệt đúng bản, lưu các vòng thương lượng; thư offer Word |
 | Báo cáo | Excel, Word, PDF | Thêm một file HTML mở offline: tìm, lọc, bằng chứng từng tiêu chí, so sánh, thử trọng số, sáng / tối, in, xem trên điện thoại |
-| Kiểm thử | Làm tay | 29 test tự động trong `.claude/skills/amberx-screen/tests/` |
+| Email và lịch cho ứng viên | Chưa có | `message`: nháp mời gọi, mời phỏng vấn, từ chối, offer và file lịch `.ics`. Tên thật do máy điền, Claude không thấy; người dùng tự gửi |
+| Kiểm thử | Làm tay | 64 test tự động trong `.claude/skills/amberx-screen/tests/` |
 
 Lời ứng viên nói khi gọi mang nhãn `candidate_stated`. Tiêu chí cần chứng cứ thì bị giới hạn ở `evidence_inference_cap` (mặc định 70), và cuộc gọi không ghi đè điều CV đã nói rõ.
 

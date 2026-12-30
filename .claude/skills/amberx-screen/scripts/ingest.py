@@ -15,6 +15,7 @@ in the vault and never printed.
 """
 from __future__ import annotations
 
+import datetime as dt
 import io
 import json
 import re
@@ -285,7 +286,7 @@ def ingest_cvs(run: Path, cfg: dict | None = None) -> list[dict]:
         if cid is None:
             cid = f"CAND-{next_n:03d}"
             next_n += 1
-            vault[cid] = {"source_file": key}
+            vault[cid] = {"source_file": key, "received_at": dt.date.today().isoformat()}
             by_src[key] = cid
         stype = ext.lstrip(".")
         rec = {"candidate_id": cid, "source_type": stype, "in_archive": "::" in key}

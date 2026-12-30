@@ -17,9 +17,9 @@ import re
 import unicodedata
 from pathlib import Path
 
-DECISIONS = ("shortlist", "advance", "hold", "reject", "offer", "hired", "withdrawn")
+DECISIONS = ("shortlist", "advance", "hold", "reject", "offer", "accepted", "declined", "hired", "withdrawn")
 STAGES = ("screening", "phone_screen", "interview", "final", "offer", "onboarding")
-SOURCES = ("linkedin", "topcv", "vietnamworks", "careerviet", "itviec", "referral", "website",
+SOURCES = ("linkedin", "topcv", "vietnamworks", "careerviet", "itviec", "topdev", "facebook", "zalo", "referral", "website",
            "agency", "talent_pool", "other")
 PROTECTED = re.compile(r"\b(age|tuổi|gender|giới tính|sex|marital|hôn nhân|lập gia đình|religion|tôn giáo|ethnic|"
                        r"dân tộc|health|sức khỏe|sức khoẻ|appearance|ngoại hình|height|chiều cao|weight|cân nặng|"
@@ -70,7 +70,8 @@ def reason_problems(text: str, run: Path) -> list[str]:
 
 
 def record(run: Path, cid: str, decision: str, reason: str, stage: str, source: str | None,
-           by: str, note: str | None = None) -> dict:
+           by: str, note: str | None = None, on: str | None = None) -> dict:
+    """`on`: the day it really happened, when it is recorded later (spec 08 FN-1)."""
     if decision not in DECISIONS:
         raise ValueError(f"decision must be one of {DECISIONS}")
     if stage not in STAGES:
@@ -79,6 +80,12 @@ def record(run: Path, cid: str, decision: str, reason: str, stage: str, source: 
         raise ValueError(f"source must be one of {SOURCES}")
     if not (run / "02-anonymized" / f"{cid}.privacy_report.json").exists():
         raise ValueError(f"{cid} is not a candidate of this run")
+    try:
+        day = dt.date.fromisoformat(on) if on else None
+    except ValueError:
+        raise ValueError("--on must look like 2027-01-15") from None
+    if day and day > dt.date.today():
+        raise ValueError("--on is in the future")
     errs = reason_problems(reason, run) + (reason_problems(note, run) if note else [])
     if errs:
         raise ValueError("; ".join(dict.fromkeys(errs)))
@@ -93,6 +100,7 @@ def record(run: Path, cid: str, decision: str, reason: str, stage: str, source: 
     rec = {
         "ts": dt.datetime.now(dt.timezone.utc).astimezone().isoformat(timespec="seconds"),
         "candidate_id": cid,
+        **({"occurred_on": on} if on else {}),
         "stage": stage,
         "decision": decision,
         "reason": reason.strip(),

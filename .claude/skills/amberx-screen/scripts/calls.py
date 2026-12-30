@@ -65,6 +65,8 @@ def mask(cid: str, text: str, name: str | None) -> tuple[str, list[str]]:
     body = an.mask_contacts(body, noop)
     if name:
         body = an.name_regex(name).sub(cid, body)
+        rx = an.called_name_regex(name)
+        body = rx.sub(cid, body) if rx else body
     return body, an.privacy_gate(body, name)
 
 

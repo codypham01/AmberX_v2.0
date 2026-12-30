@@ -21,10 +21,13 @@ import re
 import unicodedata
 from pathlib import Path
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|[\w.+-]+\s?[(\[]\s?at\s?[)\]]\s?[\w-]+(?:\.|\s?[(\[]\s?dot\s?[)\]]\s?)[\w.-]+", re.I)
+EMAIL = re.compile(r"[\w.+-]+[ \t]?@+[ \t]?[\w-]+\.[\w.-]+|[\w.+-]+\s?[(\[]\s?at\s?[)\]]\s?[\w-]+(?:\.|\s?[(\[]\s?dot\s?[)\]]\s?)[\w.-]+", re.I)
 # Any grouping: 0912 34 56 78, 0912.345.678, (+84) 912-345-678, 84912345678, +1 415 555 0100.
 _SEP = r"[ \t\u00a0.\-–()]*"
 PHONE = re.compile(rf"(?<![\d.,/])\(?(?:(?:\+?84|0){_SEP}\d(?:{_SEP}\d){{7,9}}|\+\d(?:{_SEP}\d){{8,13}})(?!\d)")
+_DIGIT_WORD = r"(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)"
+PHONE_OTHER = re.compile(rf"(?<![\d/])0\d{{2,3}}/\d{{3}}/\d{{3,4}}(?![\d/])|"  # 0987/654/321
+                         rf"\b{_DIGIT_WORD}(?:[ \t,.\-]+{_DIGIT_WORD}){{3,}}(?:[ \t.\-]*\d)*\b", re.I)  # spelled out
 _MONTH_RANGE = re.compile(r"^0[1-9][ .\-–]+(?:19|20)\d\d[ .\-–]+(?:19|20)\d\d$")  # "03.2019 - 2021" is a date range
 URL = re.compile(r"https?://\S+|\b(?:www\.)?(?:linkedin\.com|facebook\.com|fb\.com|github\.com|zalo\.me|t\.me)/\S+", re.I)
 GOV_ID = re.compile(r"\b\d{12}\b|\b\d{9}\b|\b[A-Z]\d{7}\b")  # CCCD (12), CMND (9), passport
@@ -78,27 +81,73 @@ INLINE_RULES = [
     ("date_of_birth", re.compile(r"\b(?:sinh\s+n[ăa]m|n[ăa]m\s+sinh|ng[àa]y(?:\s+th[áa]ng(?:\s+n[ăa]m)?)?\s+sinh|sinh\s+ng[àa]y|"
                                  r"date\s+of\s+birth|birth\s?(?:date|day|year)|d\.?o\.?b\.?|born(?:\s+(?:in|on))?|sn)\W{0,4}" + _DATE, re.I),
      "[DOB REDACTED]"),
-    ("date_of_birth", re.compile(r"(?<![\d\-–])(?<!\d\s)\b(?:1[6-9]|[2-7]\d)\s*(?:tu[ổo]i\b|years?[\s-]+old\b|yrs?\s+old\b|y/o\b)|"
+    ("date_of_birth", re.compile(r"(?<!tuyển )(?<!học )(?<!thí )(?<!phát )(?<!vệ )(?<!hy )(?<!tuyen )(?<!hoc )\bsinh\s+(?:19[4-9]\d|200\d)\b(?!\s*[-–]\s*\d)", re.I), "[DOB REDACTED]"),
+    ("date_of_birth", re.compile(r"(?<![\d\-–])(?<!\d\s)\b(?:1[6-9]|[2-7]\d)\s*(?:tu[ổo]i\b|years?[\s-]+old\b|yrs?\s+old\b|y/o\b|y\.\s?o\b\.?)|"
                                  r"\b(?:tu[ổo]i|aged?)\s*[:|]?\s*[1-7]\d\b(?!\s*[-–%\d])", re.I), "[AGE REDACTED]"),
     ("protected_attribute", re.compile(r"\b(?:gi[ớo]i\s+t[íi]nh|gender|sex)\s*[:|\-]?\s*(?:nam|n[ữu]|male|female|kh[áa]c|other)\b", re.I), "[REDACTED]"),
     ("marital_status", re.compile(r"\b(?:(?:đã|da|chưa|chua)\s+(?:kết\s+hôn|ket\s+hon|lập\s+gia\s+đình|lap\s+gia\s+dinh|có\s+(?:gia\s+đình|con)\b)|"
-                                  r"độc\s+thân|doc\s+than|(?:đã\s+)?ly\s+hôn|có\s+\d+\s+(?:con|bé)\b|(?:un)?married|divorced|"
-                                  r"(?:marital\s+status|(?:tình\s+trạng\s+)?hôn\s+nhân)\s*[:|\-]?\s*(?!\[)\w+)", re.I), "[REDACTED]"),
-    ("religion", re.compile(r"\b(?:tôn\s+giáo|religion)\s*[:|\-]?\s*(?:không|none|phật\s+giáo|công\s+giáo|thiên\s+chúa(?:\s+giáo)?|tin\s+lành|"
+                                  r"độc\s+thân|doc\s+than|(?:đã\s+)?ly\s+hôn|có\s+(?:vợ|chồng)(?:\s*(?:và|,)?\s*\d+\s+(?:con|bé))?\b|"
+                                  r"có\s+(?:\d+|một|hai|ba)\s+(?:con|bé|cháu)\b|(?:mẹ|bố|ba|cha)\s+của\s+(?:\w+\s+)?(?:con|bé|cháu)\b|đang\s+nuôi\s+con\b|(?:đang\s+)?mang\s+thai\b|"
+                                  r"(?:un)?married\b(?=\s*(?:$|[,;|.)/•\-–]|with\s+(?:\w+\s+)?(?:child|children|kids?)\b))|divorced|"
+                                  r"(?:status|tình\s+trạng)\s*[:|\-]\s*(?:single|married|engaged|độc\s+thân)|"
+                                  r"(?:marital\s+status|(?:tình\s+trạng\s+)?hôn\s+nhân(?:\s+gia\s+đình)?)\s*[:|\-]?\s*(?!\[)\w+)", re.I), "[REDACTED]"),
+    ("protected_attribute", re.compile(r"\b(?:cao\s+)?1\s?m\s?[4-9]\d\b|\bnặng\s+\d{2}\s?kg\b|\bsức\s+kho[ẻe]\s+(?:tốt|loại)\b|\bsức\s+khỏe\s+(?:tốt|loại)\b", re.I), "[REDACTED]"),
+    ("religion", re.compile(r"\btheo\s+đạo\s+\w+(?:\s+(?:chúa|giáo|lành|đài|hảo))?|\b(?:tôn\s+giáo|religion)\s*[:|\-]?\s*(?:không|none|phật\s+giáo|công\s+giáo|thiên\s+chúa(?:\s+giáo)?|tin\s+lành|"
                             r"cao\s+đài|hoà\s+hảo|hòa\s+hảo|buddhis[mt]|catholic|christian|muslim|islam)\b", re.I), "[REDACTED]"),
     ("protected_attribute", re.compile(r"\b(?:dân\s+tộc|ethnicity)\s*[:|\-]?\s*(?:kinh|tày|thái|mường|khmer|hoa|nùng|h['’]?mông|dao|gia\s+rai|ê\s+đê)\b", re.I),
      "[REDACTED]"),
-    ("place_of_origin", re.compile(r"\b(?:quê\s+quán|nguyên\s+quán|quê\s+(?:ở|tại)|hộ\s+khẩu(?:\s+thường\s+trú)?)\s*[:|\-]?\s*(?!\[)[^,;|\n]+", re.I), "[REDACTED]"),
-    ("messaging_id", re.compile(r"\b(?:skype|telegram|viber|whatsapp|zalo|wechat)(?:\s+id)?\s*[:|]\s*(?!\[)[\w.+:@-]{3,}", re.I), "[CONTACT REDACTED]"),
+    ("place_of_origin", re.compile(r"\b(?:quê\s+quán|nguyên\s+quán|quê\s+(?:ở|tại)|quê(?=\s*[:|])|hộ\s+khẩu(?:\s+thường\s+trú)?)\s*[:|\-]?\s*(?!\[)[^,;|\n]+", re.I), "[REDACTED]"),
+    ("messaging_id", re.compile(r"\b(?:skype|telegram|viber|whatsapp|zalo|wechat)(?:\s+id)?(?:\s*[:|]\s*(?!\[)[\w.+:@-]{3,}|\s+(?=\w*[._\d])[\w.+:@-]{4,})", re.I), "[CONTACT REDACTED]"),
+    ("social_url", re.compile(r"\b(?:fb|facebook|insta(?:gram)?|ig|tiktok)\s*[:|]\s*(?!\[|https?:|www\.)[\w.@/-]{3,}|"
+                              r"\b(?:linkedin|github|behance)\s*[:|]\s*(?!\[|https?:|www\.|\w+\.com)(?=[\w./-]*[\d._/-])[\w./-]{3,}", re.I),
+     "[CONTACT REDACTED]"),
+    ("government_id", re.compile(r"\b(?:MST|mã\s+số\s+thuế|tax\s+(?:code|id))(?:\s+(?:cá\s+nhân|TNCN))?\W{0,3}\d{10}(?:-\d{3})?\b", re.I), "[ID REDACTED]"),
 ]
 # Only in the personal block at the top of a CV, where a bare value carries identity.
 HEADER_LINES = 12
 _SEGMENT = re.compile(r"\s*(?:[|•·;,/]|\s[-–]\s)\s*")
 _BARE_ATTR = re.compile(r"^(?:nam|n[ữu]|male|female|single|married|độc thân)$", re.I)
-_FULL_DATE = re.compile(r"(?<![\d/])\d{1,2}[/.\-]\d{1,2}[/.\-](?:19|20)\d{2}(?!\d)")
-_STREET = re.compile(r"\d.*\b(?:đường|phố|phường|quận|huyện|ngõ|ngách|hẻm|số nhà|street|road|ward|district|st\.|[PQ]\.?\s?\d{1,2})\b|"
+_FULL_DATE = re.compile(r"(?<![\d/])\d{1,2}[/.\-]\d{1,2}[/.\-](?:(?:19|20)\d{2}|\d{2})(?!\d)")
+_HEADER_AGE = re.compile(r"(?<![\w-])[2-6]\dt(?!\w)", re.I)  # "32t"
+_BIRTH_YEAR = re.compile(r"^(?:19[5-9]\d|200\d)$")
+_STREET = re.compile(r"\b(?:căn hộ|chung cư|ktx|ký túc xá|phòng|toà|tòa|apartment|apt\.?|block|lô)\s+[A-Z]{0,2}\d[\w.\-]*|"
+                     r"\d.*\b(?:đường|phố|phường|quận|huyện|ngõ|ngách|hẻm|số nhà|street|road|ward|district|st\.|[PQ]\.?\s?\d{1,2})\b|"
                      r"\b(?:đường|phố|phường|quận|ngõ|hẻm|số nhà)\b.*\d", re.I)
 _ADDRESS_NO_COLON = re.compile(r"^\s*(?:[-*•]\s*)?(?:địa\s+chỉ|dia\s+chi|address|chỗ\s+ở(?:\s+hiện\s+tại)?)\s+(?!email)(?=\S)", re.I)
+
+
+# Default-deny in the personal block: "Label: value" is redacted unless the label is about work. Listing every
+# personal label ("Phái", "Thường trú", "Gmail"...) never ends; listing the work ones does.
+_FIELD = re.compile(r"^(\s*(?:[-*•]\s*)?)([^\W\d_][^:|\[\]]{0,38}?)\s*(:|\||\s[-–]\s)\s*(?=\S)(.+)$")
+_WORK_LABEL = re.compile(
+    r"\b(?:vi tri|chuc danh|chuc vu|cap bac|nganh|nghe|chuyen (?:mon|nganh)|kinh nghiem|ky nang|cong (?:cu|nghe|viec|ty)|du an|he thong|phan mem|"
+    r"chung chi|bang cap|hoc van|trinh do|truong|ngoai ngu|ngon ngu|tieng|muc tieu|tom tat|gioi thieu|the manh|linh vuc|luong|thoi gian|"
+    r"hinh thuc|dia diem|san sang|bao truoc|position|title|role|level|industry|profession|experience|skills?|tools?|tech(?:nolog\w+)?|stack|"
+    r"company|employer|projects?|modules?|certificat\w+|education|degree|major|university|languages?|english|objective|summary|profile|"
+    r"expertise|specialt\w+|domain|salary|notice|availability|location|sap|erp|candidate id)\b", re.I)
+_PERSONAL_AREA = re.compile(r"thong tin|lien he|contact|personal|ho so|ly lich|curriculum|resume|\bcv\b", re.I)
+
+
+def redact_personal_field(line: str, bump) -> str:
+    m = _FIELD.match(line)
+    if not m or len(m.group(4)) > 80:  # a long value is prose, not a personal field
+        return line
+    lead, label, sep, value = m.groups()
+    value = mask_contacts(value, lambda cat, n=1: None)  # a plain phone or email keeps its own marker, set later
+    if _WORK_LABEL.search(strip_accents(label)) or re.fullmatch(r"(?:\s*[|,;•·/-]?\s*\[[A-Z ]+\])+\s*", value):
+        return line
+    if sep.strip() in ("-", "–") and len(label.split()) > 2:  # "Senior Consultant ABC - Leader" is not a field
+        return line
+    if sep.strip() in ("-", "–", "|") and not _PERSONAL_LABEL.search(strip_accents(label)):
+        return line
+    bump("personal_field")
+    return f"{lead}{label.strip()}: [REDACTED]"
+
+
+# With "-" or "|" between them, two words may just be two facts, so the label itself must be personal.
+_PERSONAL_LABEL = re.compile(r"\b(?:ten|ho|sinh|tuoi|phai|gt|sex|gender|nam|nu|age|dan toc|ton giao|dao|quoc tich|nationality|gia dinh|family|hon nhan|"
+                             r"marital|status|tinh trang|tru|dia chi|address|home|que|suc khoe|health|cao|nang|height|weight|mail|phone|tel|mobile|"
+                             r"dt|sdt|skype|zalo|facebook|fb|cmnd|cccd|cmtnd|passport|ho chieu)\b", re.I)
 
 
 def mask_inline(line: str, bump, header: bool = False) -> str:
@@ -123,6 +172,14 @@ def mask_inline(line: str, bump, header: bool = False) -> str:
                 segs[i] = generalize_address(seg)
                 bump("exact_address")
         line = " | ".join(segs)
+    line, n = _HEADER_AGE.subn("[AGE REDACTED]", line)
+    if n:
+        bump("date_of_birth", n)
+    segs = [x.strip() for x in _SEGMENT.split(line)]
+    if len(YEAR.findall(line)) == 1:  # a lone year among the personal details, not a period
+        for seg in filter(_BIRTH_YEAR.match, segs):
+            line = line.replace(seg, "[DOB REDACTED]")
+            bump("date_of_birth")
     for seg in _SEGMENT.split(line):
         if _BARE_ATTR.match(seg.strip()):
             line = re.sub(r"(?<![^\W\d_])(?<![^\W\d_] )" + re.escape(seg.strip()) + r"(?![^\W\d_])", "[REDACTED]", line, count=1)
@@ -130,9 +187,14 @@ def mask_inline(line: str, bump, header: bool = False) -> str:
     return line
 
 
+def _is_phone(t: str) -> bool:
+    """Not a date range, and long enough: "năm một, năm hai" is not a spelled-out number."""
+    return not _MONTH_RANGE.match(t.strip()) and len(re.findall(rf"\d|\b{_DIGIT_WORD}\b", t, re.I)) >= 8
+
+
 def mask_contacts(body: str, bump) -> str:
     def phone(m):
-        if _MONTH_RANGE.match(m.group(0).strip()):
+        if not _is_phone(m.group(0)):
             return m.group(0)
         bump("phone")
         return "[PHONE REDACTED]"
@@ -141,7 +203,7 @@ def mask_contacts(body: str, bump) -> str:
         body, n = rx.subn(token, body)
         if n:
             bump(cat, n)
-    body = PHONE.sub(phone, body)
+    body = PHONE_OTHER.sub(phone, PHONE.sub(phone, body))
     body, n = GOV_ID.subn("[ID REDACTED]", body)
     if n:
         bump("government_id", n)
@@ -151,7 +213,27 @@ def mask_contacts(body: str, bump) -> str:
 def name_regex(name: str) -> re.Pattern:
     """Every variant of the name as whole words, any spacing between the parts."""
     alts = [r"[ \t\u00a0]+".join(map(re.escape, v.split())) for v in name_variants(name)]
+    toks = name.split()
+    if len(toks) >= 2:  # initials: "Le Q. Huy", "L.Q. Huy", "Q.Huy", "Huy L."
+        given = "(?:" + "|".join({re.escape(toks[-1]), re.escape(strip_accents(toks[-1]))}) + ")"
+        ini = ["(?:" + "|".join({re.escape(t), re.escape(strip_accents(t)), re.escape(t[0]) + r"\.?", re.escape(strip_accents(t[0])) + r"\.?"}) + ")"
+               for t in toks[:-1]]
+        gap = r"[ \t\u00a0]*"
+        alts.append(gap.join(ini) + gap + given)
+        alts.append(re.escape(strip_accents(toks[-2][0])) + r"\.[ \t]*" + given)
+        alts.append(given + r"[ \t]+" + re.escape(strip_accents(toks[0][0])) + r"\.")
     return re.compile(r"(?<![^\W\d_])(?:" + "|".join(alts) + r")(?![^\W\d_])", re.I)
+
+
+def called_name_regex(name: str) -> re.Pattern | None:
+    """The given or family name alone, only where the wording shows it is a person: "Ms Hằng", "mình là Hằng"."""
+    toks = {t for t in (name.split()[-1], name.split()[0]) if len(t) >= 2}
+    toks |= {strip_accents(t) for t in toks}
+    toks |= {t.upper() for t in toks}
+    if not toks:
+        return None
+    lead = (r"(?i:\b(?:Mr|Mrs|Ms|Miss|anh|chị|em|cô|bà|ông|bạn|tôi là|mình là|em là|tên là|tên gọi:?|my name is|i am|i'm|call me|nickname:?)\.?[ \t]+)")
+    return re.compile(lead + "(?:" + "|".join(map(re.escape, sorted(toks, key=len, reverse=True))) + r")(?![^\W\d_])")
 
 
 EDU_HEAD = re.compile(r"^\s*#*\s*(?:Học vấn|Trình độ học vấn|Education|Academic background)\s*:?\s*$", re.I)
@@ -256,7 +338,7 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
             name, name_source = guess.strip().strip("#").strip(), "first_line"
 
     lines_out, section, edu_lines = [], None, 0
-    header_left = HEADER_LINES
+    header_left, personal, seen = HEADER_LINES, True, 0  # personal: still in the block above the first section
     for line in lines_in:
         if NAME_LABEL.match(line):
             bump("full_name")
@@ -264,7 +346,10 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
             header_left -= 1
             continue
         if _KNOWN_HEAD.match(line) and not _PERSONAL_HEAD.match(line):
-            header_left = 0
+            header_left, personal = 0, False
+        elif seen >= 2 and _MD_OR_CAPS_HEAD.match(line) and not _PERSONAL_AREA.search(strip_accents(line)):
+            personal = False
+        seen += bool(line.strip())
         if section == "edu" and line.strip():
             edu_lines += 1
             if edu_lines > EDU_MAX_LINES:
@@ -287,6 +372,8 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
                 line = repl(line)
                 break
         line = mask_inline(line, bump, header=header_left > 0)
+        if personal and header_left > 0:
+            line = redact_personal_field(line, bump)
         if line.strip():
             header_left -= 1
         if section == "edu" and mask_grad_year:
@@ -301,6 +388,11 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
         body, n = name_regex(name).subn(cand_id, body)
         if n:
             bump("full_name", n)
+        rx = called_name_regex(name)
+        if rx:
+            body, n = rx.subn(cand_id, body)
+            if n:
+                bump("full_name", n)
     body = re.sub(r"\b(?:Mr|Mrs|Ms|Miss)\.?[ \t]+(?=" + re.escape(cand_id) + ")", "", body)
     return body, counts, name, name_source
 
@@ -309,7 +401,7 @@ def privacy_gate(body: str, name: str | None) -> list[str]:
     remaining = []
     if EMAIL.search(body):
         remaining.append("email")
-    if any(not _MONTH_RANGE.match(m.group(0).strip()) for m in PHONE.finditer(body)):
+    if any(_is_phone(m.group(0)) for rx in (PHONE, PHONE_OTHER) for m in rx.finditer(body)):
         remaining.append("phone")
     if URL.search(body):
         remaining.append("social_url")
@@ -330,8 +422,8 @@ def privacy_gate(body: str, name: str | None) -> list[str]:
 # Looser than the masking rules on purpose: a hit does not block the CV, it tells a person which line to look at.
 SUSPICIOUS = [
     ("phone_or_id", re.compile(r"(?<![\d/])\d(?:[ .\-()]?\d){8,14}(?!\d)")),
-    ("birth_or_age", re.compile(r"\bsinh năm\b|\bnăm sinh\b|\btuổi\b|\bborn\b|\byears old\b", re.I)),
-    ("family_or_gender", re.compile(r"\bkết hôn\b|\bgia đình\b|\bgiới tính\b|\bvợ\b|\bchồng\b|\bmarital\b|\bgender\b", re.I)),
+    ("birth_or_age", re.compile(r"\bsinh\b.{0,12}\b(?:19|20)\d\d\b|\bthế hệ \dx\b|\bsinh năm\b|\bnăm sinh\b|\btuổi\b|\bborn\b|\byears old\b", re.I)),
+    ("family_or_gender", re.compile(r"\bkết hôn\b|\bgia đình\b|\bgiới tính\b|\bvợ\b|\bchồng\b|\bcon nhỏ\b|\bcủa \w+ bé\b|\bmarital\b|\bgender\b", re.I)),
     ("address", re.compile(r"\bđịa chỉ\b|\bsố nhà\b|\bphường\b|\bngõ\b|\bhẻm\b", re.I)),
 ]
 _YEARS_ONLY = re.compile(r"^(?:(?:19|20)\d\d[ .\-()]*)+$")

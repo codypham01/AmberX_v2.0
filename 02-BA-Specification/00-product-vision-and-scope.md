@@ -53,9 +53,9 @@ Two products share one data spine:
 
 | Excluded | Rationale / disposition |
 |---|---|
-| Candidate outreach, email, messaging automation | Different product surface; Phase 3 candidate |
+| Candidate outreach, email, messaging automation | Different product surface; Phase 3 candidate. Drafts and calendar files made on the user's machine, which the user sends, are in scope since 2026-12-29 |
 | Interview scheduling and interview intelligence | Belongs to ATS/calendar domain |
-| Offer management, payroll, onboarding execution | HRIS domain; the platform consumes onboarding *outcomes*, it does not run them |
+| Offer management, payroll, onboarding execution | HRIS domain; the platform consumes onboarding *outcomes*, it does not run them. Checking offer terms and drafting the letter are in scope since 2026-12-29 |
 | Full ATS replacement | The platform augments an ATS; it does not own requisition lifecycle of record |
 | External candidate sourcing / web crawling of profiles | The platform scores what the recruiter supplies; no third-party scraping. Talent-supply analytics ([14](14-talent-supply-and-jd-effectiveness-spec.md)) are computed from the organization's own data only; external market figures are manually curated reference values, never scraped |
 | Background checks, credit/criminal record verification | Legally distinct processing with its own consent basis |

@@ -49,7 +49,7 @@ The data recorded in B5 feeds the 3.0 reports (region, source, funnel), so month
 | Interview invitations, rejection letters, scheduling (C4, C5) | Spec 00 §4.2 keeps them out of scope; decision pending |
 | Settle the scoring formula (D1: findings #2, #3, #8, #15) | The user's decision; **do not use scores on real candidates before it is made** |
 | Legal advice (D3) | Required before using real CVs |
-| Database, dashboards, talent pool search, offers | 3.0, needs accumulated data |
+| Database, dashboards, talent pool search | 3.0, needs accumulated data |
 
 ## 6. Improvements within 2.0 (2026-12-29)
 
@@ -58,13 +58,17 @@ Still version 2.0. The formula, weights and locked rules are unchanged; re-runni
 | Area | Before | Now |
 |---|---|---|
 | Anonymisation | Missed phone numbers in other groupings, and birth year, age, gender, marital status and addresses without a label; kept ward names | Masked with or without a label; lines that still look suspicious are reported by number for a person to check (`LOOK FIRST`) |
+| Personal block at the top of a CV | Masked only the labels listed | Masks every "Label: value" line except work labels |
 | Unknown criteria | Per-criterion `exclude_and_renormalize` had no effect; a mistyped policy raised no error; mixing `zero` with `exclude` used the wrong denominator | Works; an unknown name is refused |
 | Re-scan of AI output | Logged "masked" without masking | Really masks emails, phones, links and ID numbers |
 | After the screening call | Answers never reached the assessment | `calls`: call sheet, masked notes, updates to the open criteria, score before and after, conflicts with the CV |
 | Trust in the ranking (D2) | No way to measure it | `blindtest`: compares with recruiters' blind rankings |
-| Funnel | Planned for 3.0 | `funnel`, from the decision log, no DB |
+| Recruiting report | Planned for 3.0 | `report`: funnel, time to fill, time to hire, cost per hire, offer acceptance, channels, months. No DB |
+| Job post | One LinkedIn draft | `jobpost`: one content file, five channel versions; a requirement the JD does not hold is refused |
+| Offer | Decision logged only | `offer`: salary band, probation and minimum wage checks; take-home and employer cost estimates; approval of the exact terms with negotiation history; Word letter |
 | Report | Excel, Word, PDF | Plus one offline HTML file: search, filters, evidence per criterion, comparison, weight preview, light / dark, print, phone layout |
-| Tests | Manual | 29 automated tests in `.claude/skills/amberx-screen/tests/` |
+| Email and calendar for candidates | None | `message`: drafts for a call, interview, rejection or offer, plus an `.ics` file. The machine fills in the real name, Claude never sees it; the user sends |
+| Tests | Manual | 64 automated tests in `.claude/skills/amberx-screen/tests/` |
 
 What a candidate says on the call is labelled `candidate_stated`. Where a criterion needs evidence it is capped at `evidence_inference_cap` (70 by default), and a call never overwrites what the CV settles.
 

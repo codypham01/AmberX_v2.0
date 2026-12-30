@@ -11,11 +11,11 @@ from pathlib import Path
 
 import decisions as dec
 
-STEPS = ("received", "screened", "shortlisted", "interviewed", "offered", "hired")
+STEPS = ("received", "screened", "shortlisted", "interviewed", "offered", "accepted", "hired")
 VI = {"received": "Nhận CV", "screened": "Đã chấm", "shortlisted": "Vào shortlist", "interviewed": "Đã phỏng vấn",
-      "offered": "Đã offer", "hired": "Đã tuyển"}
+      "offered": "Đã offer", "accepted": "Nhận offer", "hired": "Đã đi làm"}
 EN = {"received": "CVs received", "screened": "Scored", "shortlisted": "Shortlisted", "interviewed": "Interviewed",
-      "offered": "Offered", "hired": "Hired"}
+      "offered": "Offered", "accepted": "Accepted", "hired": "Started"}
 SMALL = 5
 
 
@@ -26,45 +26,41 @@ def level(records: list[dict], scored: bool) -> int:
             n = max(n, 2)
         if r["stage"] in ("interview", "final") and r["decision"] != "shortlist":
             n = max(n, 3)
-        if r["decision"] == "offer" or r["stage"] in ("offer", "onboarding"):
+        if r["decision"] in ("offer", "declined") or r["stage"] in ("offer", "onboarding"):
             n = max(n, 4)
+        if r["decision"] == "accepted":
+            n = max(n, 5)
         if r["decision"] == "hired":
-            n = 5
+            n = 6
     return n
 
 
+def vault(run: Path) -> dict:
+    p = run / "01-input" / "identity_vault.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def log(run: Path) -> dict[str, list[dict]]:
+    out: dict[str, list] = {}
+    for rec in dec.read_all(run):
+        out.setdefault(rec["candidate_id"], []).append(rec)
+    return out
+
+
+def sources(run: Path) -> dict[str, str]:
+    """Channel per candidate: set with `source`, else the last one given with a decision."""
+    out = {cid: r["source"] for cid, recs in log(run).items() for r in recs if r.get("source")}
+    p = run / "06-output" / "sources.json"
+    return {**out, **(json.loads(p.read_text(encoding="utf-8")) if p.exists() else {})}
+
+
 def collect(runs: list[Path]) -> dict:
-    counts, sources, hired_by = Counter(), Counter(), Counter()
+    counts = Counter()
     for run in runs:
-        vp, rp = run / "01-input" / "identity_vault.json", run / "06-output" / "ranking.json"
-        ids = set(json.loads(vp.read_text(encoding="utf-8"))) if vp.exists() else set()
+        rp = run / "06-output" / "ranking.json"
         scored = {r["candidate_id"] for r in json.loads(rp.read_text(encoding="utf-8"))} if rp.exists() else set()
-        log: dict[str, list] = {}
-        for rec in dec.read_all(run):
-            log.setdefault(rec["candidate_id"], []).append(rec)
-        for cid in ids | scored:
-            recs = log.get(cid, [])
-            n = level(recs, cid in scored)
-            for s in STEPS[:n + 1]:
+        recs = log(run)
+        for cid in set(vault(run)) | scored:
+            for s in STEPS[:level(recs.get(cid, []), cid in scored) + 1]:
                 counts[s] += 1
-            src = next((r["source"] for r in reversed(recs) if r.get("source")), None)
-            if src:
-                sources[src] += 1
-                hired_by[src] += n >= 2
-    return {"runs": len(runs), "steps": [(s, counts[s]) for s in STEPS],
-            "sources": [(s, n, hired_by[s]) for s, n in sources.most_common()]}
-
-
-def report(data: dict, title: str) -> str:
-    L = [f"# Phễu tuyển dụng - {title}", "", f"Số vị trí: {data['runs']}. Tính theo bước xa nhất mỗi ứng viên đã tới.", "",
-         "| Bước | Số ứng viên | So với bước trước |", "|---|---:|---:|"]
-    prev = None
-    for s, n in data["steps"]:
-        rate = "" if prev is None else "-" if not prev else f"{100 * n / prev:.0f}% của {prev}"
-        L.append(f"| {VI[s]} | {n} | {rate}{' ⚠️ mẫu nhỏ' if prev and prev < SMALL else ''} |")
-        prev = n
-    if data["sources"]:
-        L += ["", "| Nguồn | Có quyết định | Vào shortlist |", "|---|---:|---:|"]
-        L += [f"| {s} | {n} | {k} |" for s, n, k in data["sources"]]
-        L += ["", "Chỉ tính ứng viên có ghi nguồn (`decide … --source`)."]
-    return "\n".join(L) + "\n"
+    return {"runs": len(runs), "steps": [(s, counts[s]) for s in STEPS]}

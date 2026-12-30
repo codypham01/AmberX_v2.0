@@ -1,6 +1,6 @@
 ---
 name: amberx-screen
-description: Run the AmberX recruiting workflow for one job requisition - intake with the hiring manager, JD check, criteria the recruiter approves, CV screening (PDF, DOCX, TXT, MD, scans via OCR, folders, ZIP) behind a Privacy Gate, evidence-based assessment, deterministic scoring and ranking, Excel / Word / PDF reports, screening-call questions, a LinkedIn job post draft, interview kits, debriefs and an audit log of the recruiter's decisions. Use when the user wants to screen, score, rank or shortlist CVs, check or post a JD, prepare interviews or record hiring decisions ("chấm điểm CV", "lọc CV", "xếp hạng ứng viên", "kiểm tra JD", "đăng tin", "bộ câu hỏi phỏng vấn", "screen these CVs"). Not for sourcing candidates, contacting candidates, or making the hiring decision.
+description: Run the AmberX recruiting workflow for one job requisition - intake with the hiring manager, JD check, criteria the recruiter approves, CV screening (PDF, DOCX, TXT, MD, scans via OCR, folders, ZIP) behind a Privacy Gate, evidence-based assessment, deterministic scoring and ranking, Excel / Word / PDF reports, screening-call questions, job posts for each channel, interview kits, debriefs, email and calendar drafts, offer checks and letters, recruiting costs and reports, and an audit log of the recruiter's decisions. Use when the user wants to screen, score, rank or shortlist CVs, check or post a JD, prepare interviews or record hiring decisions ("chấm điểm CV", "lọc CV", "xếp hạng ứng viên", "kiểm tra JD", "đăng tin", "bộ câu hỏi phỏng vấn", "soạn offer", "báo cáo tuyển dụng", "chi phí tuyển", "screen these CVs"). Not for sourcing candidates, contacting candidates, or making the hiring decision.
 ---
 
 # AmberX skill v2.0
@@ -11,7 +11,7 @@ Talk to the user in their language (usually Vietnamese). Works on any machine an
 
 ## Hard rules
 
-1. **Read only three things:** `01-input/jd/jd.md`, `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`, and masked call notes in `02-anonymized/calls/`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/calls/`, `01-input/candidates.csv` or `01-input/identity_vault.json`. They hold names and contacts. File names in `cv-raw/` (and inside ZIPs there) also count, so don't list that folder. If you need a count, use `status`.
+1. **Read only three things:** `01-input/jd/jd.md`, `02-anonymized/CAND-*.ai_cv.md` for CVs whose privacy report says `"ai_processing": "approved"`, and masked call notes in `02-anonymized/calls/`. **Never** open, cat, grep, list the contents of, or summarise `01-input/cv-raw/`, `01-input/cv-original/`, `01-input/calls/`, `01-input/candidates.csv`, `01-input/identity_vault.json` or `09-outbox/private/`. They hold names and contacts. File names in `cv-raw/` (and inside ZIPs there) also count, so don't list that folder. If you need a count, use `status`.
 2. **Never write a score, percentage, rank, rating or hire/reject decision** into an analysis, an interview kit or a debrief. The engine rejects scores in analyses; ratings in kits and debriefs are filled in by people.
 3. **Never infer or mention protected attributes**: age, gender, ethnicity, religion, marital or family status, health, appearance, place of origin. This applies even when a CV or interview note seems to hint at them. Never propose a criterion, a job-post requirement or an interview question based on one.
 4. **Missing information is not a negative finding.** Mark it `unknown` / `missing` and add it to `why_not_items` as `validation_needed`.
@@ -42,9 +42,15 @@ These work from any folder. `RUN=REQ-…` is the requisition id. `A` below stand
 | `A score $RUN [--use-active-formula]` | Validates your output, scores, ranks, writes the markdown report. Uses the formula saved in the run, or the user's confirmed formula on the first score (then saves it in the run) |
 | `A export $RUN` | Interactive HTML report (one offline file), CSV, Excel, Word, PDF + screening call sheet in `07-report/` |
 | `A calls $RUN [CAND-NNN …]` | Writes call sheets for the recruiter in `01-input/calls/`; masks the ones already filled in for you to read. Run it again after each call |
+| `A message $RUN CAND-NNN call\|interview\|reject\|offer [--at "2027-01-15 14:00" --minutes 60 --where "…"]` | Email draft (`.eml`, `.txt`) and calendar file (`.ics`) in `09-outbox/private/` for the user to send. Real names are filled in by the script; you never see them |
 | `A blindtest $RUN` | First run: a rank sheet without scores for recruiters. Once `10-blind-test/ranks-<label>.csv` files exist: compares their rankings with AmberX's |
-| `A funnel [$RUN]` | How far candidates got, by step and source, from the decision log. Without an id: all requisitions |
-| `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/hired/withdrawn> --reason "…" [--stage …] [--source …]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
+| `A plan $RUN --opened … --target … --headcount N --salary-min … --salary-max … --basis gross\|net` | Opening date, deadline, headcount and approved salary band (monthly, full VND) |
+| `A jobpost $RUN` | Checks `09-outbox/job-post.json`, then writes the post for LinkedIn, job boards, Facebook / Zalo, referrals and the company website |
+| `A offer $RUN CAND-NNN [--approve]` | Checks offer terms against the band and labour rules, estimates take-home and employer cost |
+| `A source $RUN CHANNEL CAND-… \| --rest` | Where the CVs came from |
+| `A cost $RUN CATEGORY --amount N \| --hours H --rate R [--channel …] [--on …]` | Records a recruiting cost; no category = list; `--void ID` cancels one |
+| `A report [$RUN]` | Recruiting report (HTML, Excel, Markdown): funnel, time to fill / hire, cost per hire, channels, months. Without an id: all requisitions. `funnel` still works |
+| `A decide $RUN CAND-NNN <shortlist/advance/hold/reject/offer/accepted/declined/hired/withdrawn> --reason "…" [--stage …] [--source …] [--on 2027-01-15]` | Appends the recruiter's decision to `06-output/decisions.jsonl` |
 | `A kit $RUN` | Intake, interview kit and debrief templates in `08-hiring/` |
 
 ## Workflow
@@ -84,7 +90,7 @@ Run `prepare`. It prints one line per CV: the PII categories removed and the gat
 4. Show the user a compact table with four parts: criteria and weights, the mandatory rules with their `failure_action`, the band thresholds, and the scoring formula in use (its name and ref from `formula show`, one line; the user can change it here). **Stop and wait for explicit approval.** Apply the user's changes. Only once they approve, set `approval.approved_by` to `decided_by_label` from `amberx.local.json` (default `"recruiter"`), set `approval.approved_at` to today's ISO date, and put their changes in `notes`. `score` refuses to run without this.
 
 ### 5. Job post (optional, B3)
-If the user wants to post the job, follow [references/integrations.md](references/integrations.md) § Job post. Preview at most; the user posts.
+If the user wants to post the job, follow [references/integrations.md](references/integrations.md) § Job post: you draft one content file, `jobpost` checks it and writes every channel. Preview at most; the user posts.
 
 ### 6. Assess each CV
 For every approved `CAND-*.ai_cv.md`, read only that file, then write two things:
@@ -115,8 +121,27 @@ Before the user relies on the ranking, suggest `blindtest`: 3-5 recruiters rank 
 ### 11. Interviews (C2, C3)
 After Gate 1, `kit` writes the interview kit; after a `shortlist` / `advance` decision it writes a debrief template for that candidate. Fill them in following [references/hiring-workflow.md](references/hiring-workflow.md). If the Hiring Interviews plugin is installed, use its skills for the same steps.
 
+### 12. Messages to candidates
+Only when the user asks for one. The rules are in [references/integrations.md](references/integrations.md) § Messages.
+1. Ask for what is missing: date, time and place or link for a call or interview. Never pick a time yourself.
+2. `interview`, `reject` and `offer` need the matching recorded decision. If `message` refuses, ask the user for their decision; never record one just to get a draft.
+3. Run `message`, then pass on the folder, the time with its weekday, and every `CHECK` line. Say that nothing was sent. Don't open the files: the user checks the recipient and sends.
+
+### 13. Offer
+The user gives every figure. Never propose, round or fill in a salary, and never use a score to justify one.
+1. Ask for the approved salary band once per requisition and save it with `plan`.
+2. Run `offer $RUN CAND-NNN` to create `08-hiring/offer/CAND-NNN.json`, fill in only what the user said, and run it again. Ask for what is missing. `level` decides the longest legal probation: `manager` (enterprise manager under the Enterprise Law, not a team lead), `college`, `vocational`, `other`.
+3. Show every `BLOCK` and `WARN` and the report `07-report/CAND-NNN_offer.md`. Take-home is an estimate for 0, 1 and 2 dependants. Never ask how many the candidate has: it is family information.
+4. **Stop for the user's yes to these exact terms**, then run it with `--approve`. Any change needs a new approval; approved versions stay in the log as the negotiation history.
+5. When the user decides to extend it: `decide … offer --stage offer`, then `message … offer` for the letter (email and Word). Record the answer with `decide … accepted` or `declined`, and `hired` on the first working day.
+
+### 14. Recruiting report
+`report` is only as good as what was recorded. Before running it, ask for what is missing: opening date and headcount (`plan`), where the CVs came from (`source`), costs (`cost`), and real dates (`--on` when a step happened earlier). Pass on small-sample marks and "Chưa ghi nguồn" as they are; never compare channels or people on a small sample.
+
 ## Known limits (say so when relevant)
-- Masking uses regex. It covers the name (label, `candidates.csv`, first-line guess; unaccented, reversed, joined and short forms), phone numbers in any grouping, and birth, age, gender, marital and address details with or without a label. There is no NER yet (spec 06): other people's names and unusual wording can remain, so ask the user to skim one `ai_cv.md` per batch.
+- Masking uses regex. It covers the name (label, `candidates.csv`, first-line guess; unaccented, reversed, joined and short forms), phone numbers in any grouping, and birth, age, gender, marital and address details with or without a label. In the personal block at the top of a CV, every `Label: value` line is replaced by `[REDACTED]` unless the label is about work (`_WORK_LABEL` in `anonymize.py`), so an unusual work label there can be lost: if a CV looks thin at the top, tell the user. There is no NER yet (spec 06): other people's names and unusual wording can remain, so ask the user to skim one `ai_cv.md` per batch.
+- `references/vn-payroll.json` was checked on 2026-12-29 against news and law sites, not the official gazette. It covers residents paying insurance on the full salary. The offer check is not legal or tax advice: HR or accounting confirms before a take-home figure is promised.
+- Channel rules (length, moderation) of TopCV, VietnamWorks and ITviec are not checked; the user follows the form on each site.
 - OCR quality depends on the scan. Tesseract needs its Vietnamese language data (`vie`).
 - The default formula (`amberx-default@1`) answers pilot findings #1–#8 and #15, but its numbers (neutral 50, the 80 + 20 scale, the 50% thin-CV line) are starting values, not yet checked against recruiters' own rankings (blind test D2). Say so when the user asks how far to trust the scores.
-- Email drafts and interview scheduling are not part of v2.0.
+- `message` writes drafts only. It does not send, look up free time in a calendar, or know whether a candidate replied. Classic Outlook opens an `.eml` as an unsent draft; for Gmail and mail apps that open it as a received message, use the `.txt` and attach the `.ics`.

@@ -60,6 +60,28 @@ class Masked(unittest.TestCase):
         self.gone("CCCD 079090001234", "079090001234")
         self.gone("Zalo: khoanm.fake", "khoanm")
 
+    def test_missed_by_first_version(self):
+        for t, s in (("Call me: 0987/654/321", "654"), ("sdt không chín tám bảy 654 321", "654 321"), ("mail khoa.x@@fake.vn", "khoa.x"),
+                     ("Email: khoa.x @ fake.vn", "khoa.x"), ("32t, nam", "32t"), ("Thế hệ 9x, sinh 1992", "1992"),
+                     ("Nam - 1992 - Hà Nội", "1992"), ("Có vợ và 2 con", "vợ"), ("Bố của hai bé", "hai bé"), ("Status: Single", "single"),
+                     ("Căn hộ B12.05 Vinhomes Central Park, Bình Thạnh", "b12.05"), ("MST cá nhân: 8123456789", "8123456789"),
+                     ("Quê: Nghệ An", "nghệ an"), ("Mr Khoa", "khoa"), ("Mình là Khoa", "khoa"), ("fb: khoanm.fake", "khoanm")):
+            with self.subTest(t):
+                self.gone(t, s)
+
+    def test_personal_block_is_default_deny(self):
+        """Labels nobody listed are redacted too, because only work labels are allowed through."""
+        for t, s in (("Phái: Nam", "nam"), ("Thường trú: 8 Lạch Tray, Hải Phòng", "lạch tray"), ("Gmail: khoanm.fake", "khoanm"),
+                     ("Nhóm máu: O", "o"), ("Tín ngưỡng: Phật tử", "phật tử"), ("Sex - M", "- m"), ("Family: wife and kids", "wife")):
+            with self.subTest(t):
+                out = body("HỒ SƠ\n" + t).split("\n")[1]
+                self.assertTrue(out.endswith(": [REDACTED]"), out)
+
+    def test_initials(self):
+        for t in ("N.M. Khoa", "Nguyen M. Khoa", "M.Khoa - Leader", "Khoa N. phụ trách"):
+            with self.subTest(t):
+                self.gone("Kinh nghiệm\n" + t, "khoa")
+
     def test_name_forms(self):
         for t in ("NGUYEN MINH KHOA", "Khoa Nguyễn", "Nguyễn  Minh\tKhoa", "Minh Khoa phụ trách", "github: nguyenminhkhoa",
                   "CV_NguyenMinhKhoa_2025", "Mr. Khoa Nguyen"):
@@ -80,9 +102,21 @@ class Kept(unittest.TestCase):
                   "Quản lý 40,000 thiết bị, ngân sách 12.000.000.000 VND", "Tăng doanh thu 20-35% trong 3 năm",
                   "Giám sát miền Nam, Việt Nam", "Khách hàng 18-35 tuổi", "Single sign-on, OAuth 2.0",
                   "Dự án tại Quận 7 cho khách hàng", "Đội 12 người, 5 năm kinh nghiệm", "Sinh viên năm 2012",
-                  "Thực phẩm Nam Dương, Nam Long Group", "Cho con bú: sản phẩm Vinamilk", "JLPT N2, IELTS 7.0"):
+                  "Thực phẩm Nam Dương, Nam Long Group", "Cho con bú: sản phẩm Vinamilk", "JLPT N2, IELTS 7.0",
+                  "Married data sources with SQL", "Tuyển sinh 2005", "03/2019 - 2021 SAP", "05/2019 - 8/2021", "Khoa Cơ khí", "Khoa Nội",
+                  "Hỗ trợ anh chị em trong nhóm", "GitHub: quản lý repo", "Status: Completed", "Năm một, năm hai", "Lô 12 tấn hàng"):
             with self.subTest(t):
                 self.assertEqual(body("Kinh nghiệm\n" + t), "Kinh nghiệm\n" + t + "\n")
+
+    def test_work_fields_in_personal_block_kept(self):
+        for t in ("Vị trí ứng tuyển: SAP Consultant", "Chuyên môn: SAP PM, SAP EAM", "Kinh nghiệm: 7 năm", "Công cụ: Power BI",
+                  "Tiếng Anh: IELTS 7.0", "Senior Consultant - Team Lead", "HR Manager | Recruiter", "Sẵn sàng đi làm: 30 ngày",
+                  "SAP Consultant với 7 năm kinh nghiệm: triển khai 3 dự án S/4HANA trọn vòng đời cho khách hàng sản xuất"):
+            with self.subTest(t):
+                self.assertIn(t, body("HỒ SƠ\n" + t))
+
+    def test_unlabelled_section_heads_end_the_block(self):
+        self.assertIn("Khách hàng: nhà máy thép", body("HỒ SƠ\nKhoa\nKINH NGHIEM\nKhách hàng: nhà máy thép"))
 
     def test_header_place_not_gender(self):
         self.assertIn("Việt Nam", body("Hà Nội, Việt Nam"))

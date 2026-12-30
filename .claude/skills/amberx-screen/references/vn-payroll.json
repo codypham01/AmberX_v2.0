@@ -1,0 +1,38 @@
+{
+  "_note": "Vietnam figures for the offer check and the gross-to-net ESTIMATE. Each list is in date order; the last entry on or before the start date applies. Update here when the law changes, then run the tests.",
+  "verified_on": "2026-12-29",
+  "known_until": "2027-12-31",
+  "min_wage_monthly": [
+    {"from": "2026-01-01", "source": "Nghị định 293/2025/NĐ-CP", "I": 5310000, "II": 4730000, "III": 4140000, "IV": 3700000},
+    {"from": "2027-01-01", "source": "Nghị định 399/2026/NĐ-CP", "I": 5700000, "II": 5080000, "III": 4450000, "IV": 4040000}
+  ],
+  "insurance_reference_level": [
+    {"from": "2026-01-01", "source": "Lương cơ sở trước 01/7/2026", "amount": 2340000},
+    {"from": "2026-07-01", "source": "Nghị định 161/2026/NĐ-CP", "amount": 2530000}
+  ],
+  "insurance": {
+    "cap_multiple": 20,
+    "employee_pct": {"social": 8, "health": 1.5, "unemployment": 1},
+    "employer_pct": {"social": 17.5, "health": 3, "unemployment": 1}
+  },
+  "income_tax": {
+    "source": "Luật Thuế TNCN 109/2025/QH15 Điều 9; Nghị quyết 110/2025/UBTVQH15",
+    "from": "2026-01-01",
+    "personal_deduction": 15500000,
+    "dependant_deduction": 6200000,
+    "monthly_brackets": [[10000000, 5], [30000000, 10], [60000000, 20], [100000000, 30], [null, 35]]
+  },
+  "probation": {
+    "source": "Bộ luật Lao động 2019 Điều 24-26",
+    "min_pay_pct": 85,
+    "max_days": {"manager": 180, "college": 60, "vocational": 30, "other": 6}
+  },
+  "urls": [
+    "https://www.vietnamplus.vn/luong-toi-thieu-chinh-thuc-tang-tu-dau-nam-2027-muc-thap-nhat-la-404-trieu-dong-post1145853.vnp",
+    "https://ebh.vn/tin-tuc/muc-luong-toi-thieu-vung",
+    "https://vnen.vn/bai-viet/muc-dong-bhxh-bhyt-bhtn-2026",
+    "https://vnen.vn/bai-viet/luong-co-so-2-53-trieu-tran-dong-bhxh-2026",
+    "https://www.ey.com/vi_vn/technical/tax/tax-and-law-updates/luat-thue-thu-nhap-ca-nhan-109-2025-qh15",
+    "https://luatvietnam.vn/lao-dong-tien-luong/thoi-gian-thu-viec-la-bao-lau-562-29407-article.html"
+  ]
+}

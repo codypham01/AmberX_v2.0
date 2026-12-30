@@ -10,9 +10,15 @@
   score    REQ-ID       validate Claude's output, score, rank, write the markdown report
   export   REQ-ID       interactive HTML, CSV, Excel, Word, PDF report and the screening call sheet
   decide   REQ-ID CAND-NNN DECISION --reason "..."   record the recruiter's decision (audit log)
+  message  REQ-ID CAND  email draft and calendar file for the user to send (call, interview, reject, offer)
   calls    REQ-ID       screening call sheets to fill in; masks the filled ones for Claude
   blindtest REQ-ID      compare the ranking with recruiters' own blind rankings
-  funnel   [REQ-ID]     how far candidates got, one requisition or all of them
+  plan     REQ-ID       opening date, target date, headcount and salary band
+  jobpost  REQ-ID       check the job post and write it for LinkedIn, job boards, social media, referrals and the website
+  offer    REQ-ID CAND  check offer terms (band, probation, minimum wage), estimate take-home; --approve
+  source   REQ-ID CHANNEL CAND…   where the CVs came from (--rest: all without a source)
+  cost     REQ-ID [CATEGORY]      record a recruiting cost, or list them
+  report   [REQ-ID]     funnel, time, cost and channels, one requisition or all of them (also: funnel)
   kit      REQ-ID       intake, interview kit and debrief templates for Claude to fill in
 
 Output never contains candidate names, contacts or file names: only CAND-NNN ids
@@ -41,7 +47,12 @@ import funnel  # noqa: E402
 import hiring  # noqa: E402
 import ingest  # noqa: E402
 import jdcheck  # noqa: E402
+import jobpost  # noqa: E402
 import localcfg  # noqa: E402
+import offer  # noqa: E402
+import outreach  # noqa: E402
+import plan  # noqa: E402
+import recruiting  # noqa: E402
 import score  # noqa: E402
 
 VERSION = "2.0"
@@ -310,7 +321,7 @@ def cmd_decide(args):
     d = need_run(args)
     by = localcfg.load().get("decided_by_label") or "recruiter"
     try:
-        rec = decisions.record(d, args.cand, args.decision, args.reason, args.stage, args.source, by, args.note)
+        rec = decisions.record(d, args.cand, args.decision, args.reason, args.stage, args.source, by, args.note, args.on)
     except ValueError as e:
         sys.exit(f"Not recorded: {e}")
     print(f"Recorded: {rec['candidate_id']} {rec['decision']} at {rec['stage']} ({rec['ts']}). "
@@ -327,7 +338,7 @@ def cmd_calls(args):
     if bad:
         sys.exit(f"Not scored in this run: {', '.join(bad)}")
     latest = decisions.latest(d)
-    chosen = args.cand or [c for c in known if (latest.get(c) or {}).get("decision") not in ("reject", "withdrawn")][:args.top]
+    chosen = args.cand or [c for c in known if (latest.get(c) or {}).get("decision") not in ("reject", "withdrawn", "declined", "accepted", "hired")][:args.top]
     made = []
     for cid in chosen:
         p = calls.raw_path(d, cid)
@@ -365,19 +376,94 @@ def cmd_blindtest(args):
     print(f"Report: {p}")
 
 
-def cmd_funnel(args):
+def cmd_report(args):
     if args.req:
         d = need_run(args)
-        text, p = funnel.report(funnel.collect([d]), args.req), d / "07-report" / f"{args.req}_funnel.md"
+        runs, base, stem, title = [d], d / "07-report", f"{args.req}_recruiting", args.req
     else:
         base = Path(args.runs_dir) if args.runs_dir else localcfg.runs_dir()
-        runs = [r for r in sorted(base.glob("*")) if (r / "06-output" / "ranking.json").exists()]
+        runs = [r for r in sorted(base.glob("*")) if (r / "01-input" / "identity_vault.json").exists()]
         if not runs:
-            sys.exit("No scored run yet.")
-        text, p = funnel.report(funnel.collect(runs), "tất cả vị trí"), base / "funnel-all.md"
-    p.write_text(text, encoding="utf-8")
+            sys.exit("No run with candidates yet.")
+        stem, title = "recruiting-all", "tất cả vị trí"
+    text, made = recruiting.write(runs, base, stem, title)
     print(text)
-    print(f"Written: {p}")
+    print(f"Written to {base}: {', '.join(made)}")
+
+
+def ok(fn, *a, **kw):
+    try:
+        return fn(*a, **kw)
+    except ValueError as e:
+        sys.exit(f"Not done: {e}")
+
+
+def cmd_plan(args):
+    p = ok(plan.update, need_run(args), args.opened, args.target, args.headcount, args.salary_min, args.salary_max, args.basis)
+    print(json.dumps(p, ensure_ascii=False, indent=2))
+
+
+def cmd_jobpost(args):
+    d = need_run(args)
+    if not (d / "01-input" / "jd" / "jd.md").exists():
+        ingest.ingest_jd(d)
+    found, made = ok(jobpost.run, d, localcfg.load().get("company_display_name") or "")
+    for lv, m in found:
+        print(f"{lv.upper():<5} {m}")
+    if made:
+        print(f"Ready to copy, in {jobpost.source_path(d).parent / 'job-post'}: {', '.join(made)}\nNothing was posted.")
+    else:
+        print(f"No post written. Content file: {jobpost.source_path(d)}")
+
+
+def cmd_offer(args):
+    d = need_run(args)
+    by = (localcfg.load().get("decided_by_label") or "recruiter") if args.approve else None
+    found, approved, created = ok(offer.run, d, args.cand, by)
+    if created:
+        print(f"Created {offer.path(d, args.cand)}: fill in the terms the user gives, then run this again.")
+        return
+    for lv, m in found:
+        print(f"{lv.upper():<5} {m}")
+    print(f"{args.cand}: {'APPROVED' if approved else 'not approved yet'}. Report: 07-report/{args.cand}_offer.md")
+
+
+def cmd_cost(args):
+    d = need_run(args)
+    if args.void:
+        ok(recruiting.void_cost, d, args.void)
+    elif args.category:
+        ok(recruiting.add_cost, d, args.category, args.amount, args.hours, args.rate, args.channel, args.on, args.note)
+    rows = recruiting.costs(d)
+    for r in rows:
+        print(f"{r['id']:>3}  {r['date']}  {r['category']:<17} {plan.money(r['amount']):>20}  {r.get('channel') or '-'}  {r.get('note') or ''}")
+    print(f"Total: {plan.money(sum(r['amount'] for r in rows))}")
+
+
+def cmd_source(args):
+    d = need_run(args)
+    cids = sorted(c for c in funnel.vault(d) if c not in funnel.sources(d)) if args.rest else args.cand
+    print(f"{ok(recruiting.set_source, d, args.source, cids)} candidate(s): {args.source}")
+
+
+def cmd_message(args):
+    d = need_run(args)
+    cfg = localcfg.load()
+    req_p = d / "03-config" / "requisition.json"
+    job = json.loads(req_p.read_text(encoding="utf-8")).get("job_title", "") if req_p.exists() else ""
+    if not job:
+        sys.exit("requisition.json has no job_title yet.")
+    try:
+        r = outreach.draft(d, args.cand, args.kind, cfg, job, args.lang or cfg.get("report_language") or "vi", args.at,
+                           args.minutes, args.where, args.replace, REPO / "amberx.local" / "templates")
+    except ValueError as e:
+        sys.exit(f"Not written: {e}")
+    print(f"Draft for the user in {outreach.outbox(d)}: {', '.join(r['files'])}")
+    if r["when"]:
+        print(f"Time: {r['when']}")
+    for c in r["check"]:
+        print(f"CHECK: {c}")
+    print("Nothing was sent. The files hold a real name and address: the user opens and sends them, Claude does not read them.")
 
 
 def cmd_kit(args):
@@ -398,7 +484,7 @@ def main():
     pf = sub.add_parser("formula")
     pf.add_argument("action", choices=("show", "accept", "use", "save", "list"))
     pf.add_argument("arg", nargs="?", help="formula ref for `use` (e.g. amberx-default), JSON file for `save`")
-    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit", "calls", "blindtest"):
+    for name in ("init", "prepare", "jdcheck", "status", "score", "export", "decide", "kit", "calls", "blindtest", "message", "plan", "jobpost", "offer", "cost", "source"):
         p = sub.add_parser(name)
         p.add_argument("req", help="requisition id, e.g. REQ-2026-002")
         if name == "prepare":
@@ -418,14 +504,47 @@ def main():
             p.add_argument("--stage", default="screening", choices=decisions.STAGES)
             p.add_argument("--source", choices=decisions.SOURCES, help="channel the CV came from")
             p.add_argument("--note")
-    pn = sub.add_parser("funnel")
+            p.add_argument("--on", help="the day it happened, if not today: 2027-01-15")
+        if name == "plan":
+            p.add_argument("--opened", help="day the requisition was opened")
+            p.add_argument("--target", help="day it should be filled by")
+            p.add_argument("--headcount", type=int)
+            p.add_argument("--salary-min", type=int, help="approved band, per month, full VND")
+            p.add_argument("--salary-max", type=int)
+            p.add_argument("--basis", choices=plan.BASES)
+        if name == "offer":
+            p.add_argument("cand", help="candidate id, e.g. CAND-003")
+            p.add_argument("--approve", action="store_true", help="only after the user has said yes to these exact terms")
+        if name == "cost":
+            p.add_argument("category", nargs="?", choices=recruiting.CATEGORIES)
+            p.add_argument("--amount", type=float, help="VND")
+            p.add_argument("--hours", type=float)
+            p.add_argument("--rate", type=float, help="cost of one hour, VND")
+            p.add_argument("--channel", choices=decisions.SOURCES)
+            p.add_argument("--on")
+            p.add_argument("--note", default="")
+            p.add_argument("--void", type=int, metavar="ID", help="cancel an entry")
+        if name == "source":
+            p.add_argument("source", choices=decisions.SOURCES)
+            p.add_argument("cand", nargs="*")
+            p.add_argument("--rest", action="store_true", help="every candidate without a source yet")
+        if name == "message":
+            p.add_argument("cand", help="candidate id, e.g. CAND-003")
+            p.add_argument("kind", choices=outreach.KINDS)
+            p.add_argument("--at", help='local time of the call or interview: "2027-01-15 14:00"')
+            p.add_argument("--minutes", type=int)
+            p.add_argument("--where", default="", help="place or meeting link")
+            p.add_argument("--lang", choices=("vi", "en"))
+            p.add_argument("--replace", action="store_true", help="write an existing draft again")
+    pn = sub.add_parser("report", aliases=["funnel"])
     pn.add_argument("req", nargs="?", help="requisition id; leave out for all of them")
     args = ap.parse_args()
     if getattr(args, "req", None) and not args.req.replace("-", "").isalnum():
         sys.exit("requisition id may contain letters, digits and '-' only")
     {"setup": cmd_setup, "doctor": cmd_doctor, "formula": cmd_formula, "init": cmd_init, "prepare": cmd_prepare, "jdcheck": cmd_jdcheck,
      "status": cmd_status, "score": cmd_score, "export": cmd_export, "decide": cmd_decide,
-     "kit": cmd_kit, "calls": cmd_calls, "blindtest": cmd_blindtest, "funnel": cmd_funnel}[args.cmd](args)
+     "kit": cmd_kit, "calls": cmd_calls, "blindtest": cmd_blindtest, "message": cmd_message, "report": cmd_report, "funnel": cmd_report,
+     "plan": cmd_plan, "jobpost": cmd_jobpost, "offer": cmd_offer, "cost": cmd_cost, "source": cmd_source}[args.cmd](args)
 
 
 if __name__ == "__main__":
