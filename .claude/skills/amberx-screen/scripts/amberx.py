@@ -256,8 +256,15 @@ def cmd_jdcheck(args):
     print(f"\n{len(findings)} finding(s), {blocks} blocking. Report: 07-report/{args.req}_jd-check.md")
 
 
+def warn_outdated_masks(d: Path):
+    if old := anonymize.outdated(d):
+        print(f"CHECK: {', '.join(old)}: masked with older rules, today's rules hide something else. "
+              "Run `prepare`, re-check the quotes in those analyses, then `score` and `export`")
+
+
 def cmd_status(args):
     d = need_run(args)
+    warn_outdated_masks(d)
     score.load(d)
     cfg_errs = score.check_config(require_approval=True)
     print("requisition.json:", "OK, approved" if not cfg_errs else "; ".join(cfg_errs))
@@ -324,6 +331,7 @@ def cmd_formula(args):
 
 def cmd_score(args):
     d = need_run(args)
+    warn_outdated_masks(d)
     ranking, problems = score.main(d, require_approval=True, refresh_formula=args.use_active_formula)
     for p in problems:
         print("!", p)
@@ -380,7 +388,7 @@ def stale_since_score(d: Path) -> list[str]:
     """Inputs that are newer than the scores, so a report made now would be out of date."""
     at = (d / "06-output" / "ranking.json").stat().st_mtime
     files = [d / "03-config" / "requisition.json", d / "03-config" / "formula.json", d / "02-anonymized" / "parsed_profiles.json",
-             *sorted((d / "04-ai-analysis").glob("CAND-*.json")), *sorted((d / "04-ai-analysis" / "calls").glob("CAND-*.json"))]
+             *sorted((d / "02-anonymized").glob("CAND-*.ai_cv.md")), *sorted((d / "04-ai-analysis").glob("CAND-*.json")), *sorted((d / "04-ai-analysis" / "calls").glob("CAND-*.json"))]
     return [p.relative_to(d).as_posix() for p in files if p.exists() and p.stat().st_mtime > at + 1]
 
 
@@ -389,6 +397,7 @@ def cmd_export(args):
     if not (d / "06-output" / "ranking.json").exists():
         sys.exit("Nothing scored yet: run `score` first.")
     lang = args.lang or localcfg.load().get("report_language", "vi")
+    warn_outdated_masks(d)
     for p in stale_since_score(d):
         print(f"CHECK: {p} changed after the last `score`; these reports still show the old result")
     res = export.run(d, lang)

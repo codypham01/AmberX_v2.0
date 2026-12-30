@@ -478,6 +478,23 @@ def lines_to_check(body: str) -> list[dict]:
     return out
 
 
+def outdated(run_dir: Path) -> list[str]:
+    """Candidates whose masked CV differs from what today's rules (or names file) would write. Ids only, writes nothing."""
+    vault_p = run_dir / "01-input" / "identity_vault.json"
+    if not vault_p.exists():
+        return []
+    csv_names = load_csv_names(run_dir, json.loads(vault_p.read_text(encoding="utf-8")))
+    old = []
+    for f in sorted((run_dir / "02-anonymized").glob("CAND-*.ai_cv.md")):
+        cid = f.name.split(".")[0]
+        src = run_dir / "01-input" / "cv-original" / f"{cid}.md"
+        if src.exists():
+            text, now = src.read_text(encoding="utf-8"), f.read_text(encoding="utf-8")
+            if all(anonymize(cid, text, csv_names.get(cid), grad)[0] != now for grad in (True, False)):  # with or without --keep-grad-year
+                old.append(cid)
+    return old
+
+
 def run(run_dir: Path, mask_grad_year: bool = True, pattern: str = "CAND-*.md") -> list[dict]:
     src, out = run_dir / "01-input" / "cv-original", run_dir / "02-anonymized"
     out.mkdir(parents=True, exist_ok=True)
@@ -498,7 +515,8 @@ def run(run_dir: Path, mask_grad_year: bool = True, pattern: str = "CAND-*.md") 
         (out / f"{cid}.privacy_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         ai_cv = out / f"{cid}.ai_cv.md"
         if status == "approved":
-            ai_cv.write_text(body, encoding="utf-8")
+            if not ai_cv.exists() or ai_cv.read_text(encoding="utf-8") != body:  # an unchanged CV keeps its date
+                ai_cv.write_text(body, encoding="utf-8")
         elif ai_cv.exists():
             ai_cv.unlink()  # never leave a stale copy that failed the gate this time
         entry = vault.setdefault(cid, {})

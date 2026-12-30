@@ -81,6 +81,7 @@ If the user has notes from the hiring manager, or wants to run the intake now, r
 Run `prepare`. It prints one line per CV: the PII categories removed and the gate result.
 - **Blocked** CV: tell the user which categories remain (the output names categories only) and that the source file must be fixed or the name added to `candidates.csv`. Never try to fix it yourself by reading the original.
 - **LOOK FIRST** lines: the CV passed, but a line still looks like a phone number, birth date, family detail or address. Give the user the candidate id and line number and wait for them to check that `ai_cv.md` before you read it.
+- `CHECK: … masked with older rules` (from `status`, `score` or `export`): the masking rules changed since that CV was prepared and would now hide something else. Tell the user, then run `prepare` again and re-check that candidate's quotes. No such line means the old masked CVs are still up to date.
 - `needs_ocr`: a scan or an image and Tesseract is not installed; `doctor` prints the install command.
 - `read by OCR`: OCR text can contain misread words. Ask the user to skim that `ai_cv.md` before you assess it.
 

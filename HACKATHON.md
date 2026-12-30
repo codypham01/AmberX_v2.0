@@ -36,6 +36,7 @@ Mẫu: `- [nhãn] (ngày, nguồn, xN) Điều sai → cách đúng.` Nguồn l�
 - [dev] (2026-12-29, run, x1) Sửa skill xong thì chạy thêm `python -m unittest discover -s tests` trong `.claude/skills/amberx-screen` (khoảng 10 giây). Gặp dạng thông tin lọt mới thì thêm vào `tests/test_privacy.py` trước, rồi mới sửa regex.
 - [dev] (2026-12-13, user, x1) Giai đoạn này dùng folder + skill, chưa làm MCP. Xét lại khi: ẩn danh đã sửa và công thức đã chốt, quy trình ổn định, có TA khác muốn dùng.
 - [dev] (2026-12-13, user, x1) Cập nhật khảo sát `07` lên bản 29 câu: người dùng để sau, chưa làm khi chưa được nhắc.
+- [dev] (2026-12-30, user, x1) Đã bảo người dùng chạy lại `prepare` cho run cũ mà chưa đo → chạy thử trên bản sao trước, chỉ khuyên khi kết quả thật sự khác. `status` tự báo CV có bản che cũ.
 
 ## Chờ duyệt
 

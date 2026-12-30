@@ -87,6 +87,27 @@ class Run(unittest.TestCase):
         ranking, problems = self.score()
         self.assertEqual((len(ranking), problems), (5, []))
 
+    def test_only_a_cv_that_would_change_is_reported(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            anonymize.run(self.run_dir)
+        self.assertEqual(anonymize.outdated(self.run_dir), [])
+        p = self.run_dir / "02-anonymized/CAND-002.ai_cv.md"
+        before = (self.run_dir / "02-anonymized/CAND-001.ai_cv.md").stat().st_mtime_ns
+        p.write_text(p.read_text(encoding="utf-8") + "\n0912 345 678\n", encoding="utf-8")
+        self.assertEqual(anonymize.outdated(self.run_dir), ["CAND-002"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            amberx.warn_outdated_masks(self.run_dir)
+        self.assertIn("CAND-002", out.getvalue())
+        self.assertNotIn("0912", out.getvalue())
+        anonymize.run(self.run_dir)
+        self.assertEqual(anonymize.outdated(self.run_dir), [])
+        self.assertEqual((self.run_dir / "02-anonymized/CAND-001.ai_cv.md").stat().st_mtime_ns, before)
+
+    def test_graduation_year_choice_is_not_outdated(self):
+        anonymize.run(self.run_dir, mask_grad_year=False)
+        self.assertEqual(anonymize.outdated(self.run_dir), [])
+
     def test_an_empty_quote_is_not_evidence(self):
         def empty(a):
             c = next(x for x in a["criterion_assessments"] if x["criterion_id"] == "crit_education")
