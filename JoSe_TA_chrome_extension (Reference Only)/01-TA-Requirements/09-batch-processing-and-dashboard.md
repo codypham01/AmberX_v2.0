@@ -28,7 +28,7 @@ For high-volume requisitions, a recruiter needs to process hundreds of CVs at on
 | FR-DASH-002 | The dashboard shall visualize the funnel: Total Candidates → Qualified → Relevant → Strong Match → Shortlisted. | P1 |
 | FR-DASH-003 | The dashboard shall be filterable by requisition, date range, and recruiter (for TA Managers viewing team activity). | P2 |
 | FR-DASH-004 | Dashboard figures shall always be derived from the same underlying scored data the recruiter sees in candidate lists — no separate/divergent counting logic. | P0 |
-| FR-DASH-005 | The dashboard shall include a **Talent Pool** panel summarizing the addressable candidate pool per requisition (see [12-talent-market-intelligence-and-jd-optimization.md](12-talent-market-intelligence-and-jd-optimization.md)). | P2 |
+| FR-DASH-005 | The dashboard shall include a **Talent Pool** panel summarizing the addressable candidate pool per requisition (see [13-talent-market-intelligence-and-jd-optimization.md](13-talent-market-intelligence-and-jd-optimization.md)). | P2 |
 | FR-DASH-006 | The dashboard shall include **Skill Analytics** (which skills are most/least represented in the current pipeline vs. what the JD asks for) and **Sourcing Analytics** (which connected source is producing the strongest candidates). | P2 |
 
 ## Business Rules

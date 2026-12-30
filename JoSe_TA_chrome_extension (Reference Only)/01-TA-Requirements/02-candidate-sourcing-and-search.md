@@ -6,7 +6,7 @@ Once a JD's criteria are set, the recruiter needs to pull candidates in from whe
 
 ## Positioning: "authorized and connected sources," not "the whole market"
 
-JoSe searches and analyzes candidates **across connected and authorized talent sources** — it does not, and must not be marketed or designed as, a tool that "scans every CV on the market." The candidate pool JoSe can search is bounded by whatever sources are actually connected and by what the recruiter's own account is entitled to see on each one (see [12-talent-market-intelligence-and-jd-optimization.md](12-talent-market-intelligence-and-jd-optimization.md) for how the addressable pool is measured and communicated to the recruiter). This is a product-positioning constraint as much as a technical one — see [04-Integration-Requirements/00-integration-overview-and-principles.md](../04-Integration-Requirements/00-integration-overview-and-principles.md) for the underlying integration model.
+JoSe searches and analyzes candidates **across connected and authorized talent sources** — it does not, and must not be marketed or designed as, a tool that "scans every CV on the market." The candidate pool JoSe can search is bounded by whatever sources are actually connected and by what the recruiter's own account is entitled to see on each one (see [13-talent-market-intelligence-and-jd-optimization.md](13-talent-market-intelligence-and-jd-optimization.md) for how the addressable pool is measured and communicated to the recruiter). This is a product-positioning constraint as much as a technical one — see [04-Integration-Requirements/00-integration-overview-and-principles.md](../04-Integration-Requirements/00-integration-overview-and-principles.md) for the underlying integration model.
 
 ## Actors
 

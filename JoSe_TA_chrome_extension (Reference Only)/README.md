@@ -22,7 +22,7 @@ An earlier framing of this product assumed the extension would take a platform's
 
 | Role | How to use this package |
 |---|---|
-| Product Owner / Sponsor | Start with [03-BA-Specs/00-product-vision-and-scope.md](03-BA-Specs/00-product-vision-and-scope.md) and [01-TA-Requirements/12-mvp-prioritization-and-roadmap.md](01-TA-Requirements/12-mvp-prioritization-and-roadmap.md) |
+| Product Owner / Sponsor | Start with [03-BA-Specs/00-product-vision-and-scope.md](03-BA-Specs/00-product-vision-and-scope.md) and [01-TA-Requirements/15-mvp-prioritization-and-roadmap.md](01-TA-Requirements/15-mvp-prioritization-and-roadmap.md) |
 | Business Analyst | [01-TA-Requirements](01-TA-Requirements) for the "what and why", [02-BA-User-Stories-AC](02-BA-User-Stories-AC) for dev-ready stories |
 | Engineering / Tech Lead | [03-BA-Specs](03-BA-Specs) and [04-Integration-Requirements](04-Integration-Requirements) |
 | Recruiter / TA (end user) | [01-TA-Requirements](01-TA-Requirements) describes the day-to-day workflow in business language |
