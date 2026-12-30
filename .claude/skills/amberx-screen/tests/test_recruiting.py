@@ -79,7 +79,7 @@ class Post(Base):
         out = self.run_dir / "09-outbox" / "job-post"
         for c in jobpost.CHANNELS:
             text = (out / f"{c}.txt").read_text(encoding="utf-8")
-            for s in ("Kế toán tổng hợp - Công ty Thử", "20.000.000 đồng - 25.000.000 đồng/tháng (gross)", "tuyendung@congty.vn", "31/01/2027"):
+            for s in ("Kế toán tổng hợp - Công ty Thử", "20.000.000 – 25.000.000 đồng/tháng (gross)", "tuyendung@congty.vn", "31/01/2027"):
                 self.assertIn(s, text)
         page = (out / "careers.html").read_text(encoding="utf-8")
         self.assertNotIn("</script><b>", page)

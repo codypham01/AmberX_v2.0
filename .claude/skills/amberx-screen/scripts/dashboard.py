@@ -36,6 +36,8 @@ def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
         return b["match_state"] == "unknown" and (own == "exclude_and_renormalize" or policy == "exclude" and own != "zero")
 
     penalties = {r["mandatory_rule_id"]: r.get("penalty_pct") or 0 for r in cfg.get("mandatory_rules") or []}
+    names = {**{k: c["name"] for k, c in by_crit.items()},
+             **{r["mandatory_rule_id"]: r["description"] for r in cfg.get("mandatory_rules") or []}}
     cands = []
     for c in data["cands"]:
         s, a, d = c["score"], c["analysis"], data["decisions"].get(c["id"]) or {}
@@ -59,7 +61,7 @@ def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
             "strengths": [x["text"] if isinstance(x, dict) else str(x) for x in a.get("strengths") or []],
             "concerns": [w["text"] for w in a.get("why_not_items") or [] if w.get("type") == "confirmed_concern"],
             "questions": questions_for(c, words),
-            "before": s.get("before_call"), "conflicts": call.get("conflicts") or [],
+            "before": s.get("before_call"), "conflicts": [{**x, "name": names.get(x.get("criterion_id") or x.get("rule_id")) or x.get("field")} for x in call.get("conflicts") or []],
             "logistics": [[label, call["logistics"][k]] for k, label in calls.LOGISTICS if k in (call.get("logistics") or {})],
             "decision": {k: d.get(k) for k in ("decision", "stage", "reason")} if d else None,
         })
@@ -68,7 +70,7 @@ def payload(data: dict, lang: str, questions_for, words: dict) -> dict:
     criteria = [{"id": b["criterion_id"], "name": b["name"], "weight": b["weight_pct"]} for b in shown]
     return {
         "lang": lang, "req": cfg["requisition_id"], "title": cfg.get("job_title", ""), "date": f"{dt.date.today():%d/%m/%Y}",
-        "formula": f"{formula.get('label', '')} ({formula.get('formula_id', '?')}@{formula.get('version', '?')})" if formula else "",
+        "formula": f"{formula.get('label', '')} · {formula.get('formula_id', '?')}@{formula.get('version', '?')}" if formula else "",
         "note": (cfg.get("report_note") or "").lstrip("> ").replace("**", ""),
         "bands": cfg["band_thresholds"], "ceiling": cfg["hard_reject_ceiling"],
         "reviewLast": bool(formula.get("needs_review_ranked_after_verified")),

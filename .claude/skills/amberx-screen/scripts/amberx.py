@@ -365,13 +365,23 @@ def cmd_trial(args):
         shutil.copytree(t / "07-report", out, dirs_exist_ok=True)
         new = {c: json.loads((t / "06-output" / "scores" / f"{c}.score.json").read_text(encoding="utf-8")) for c in ranking}
     old = {r["candidate_id"]: r for r in now}
-    L = [f"# {args.req}: {formula.ref_of(f)}", "", "| Ứng viên | Hạng hiện tại | Điểm hiện tại | Hạng thử | Điểm thử | Nhóm |", "|---|---:|---:|---:|---:|---|"]
+    vn = lambda x, sign="": "-" if x is None else f"{x:{sign}.1f}".replace(".", ",").replace("+0,0", "0")  # noqa: E731
+    L = [f"# So sánh công thức - {args.req}", "", f"Công thức thử: {f['label']} (`{formula.ref_of(f)}`)", "",
+         "| Ứng viên | Hạng hiện tại | Hạng thử | Điểm hiện tại | Điểm thử | Chênh | Xếp vào |", "|---|---:|---:|---:|---:|---:|---|"]
     for k, c in enumerate(ranking, 1):
-        o = old.get(c) or {}
-        L.append(f"| {c} | {o.get('rank', '-')} | {o.get('overall_score', '-')} | {k} | {new[c]['overall_score']} | {labels.tag(new[c])} |")
+        was, s = (old.get(c) or {}).get("overall_score"), new[c]["overall_score"]
+        L.append(f"| {c} | {(old.get(c) or {}).get('rank', '-')} | {k} | {vn(was)} | {vn(s)} | {vn(None if was is None else s - was, '+')} | {labels.tag(new[c])} |")
     L += ["", "Chỉ để so sánh. Điểm, công thức và quyết định của vị trí này không đổi.", ""]
     (out / "so-sanh.md").write_text("\n".join(L), encoding="utf-8")
     print("\n" + "\n".join(L) + f"\nWritten to {out}")
+
+
+def stale_since_score(d: Path) -> list[str]:
+    """Inputs that are newer than the scores, so a report made now would be out of date."""
+    at = (d / "06-output" / "ranking.json").stat().st_mtime
+    files = [d / "03-config" / "requisition.json", d / "03-config" / "formula.json", d / "02-anonymized" / "parsed_profiles.json",
+             *sorted((d / "04-ai-analysis").glob("CAND-*.json")), *sorted((d / "04-ai-analysis" / "calls").glob("CAND-*.json"))]
+    return [p.relative_to(d).as_posix() for p in files if p.exists() and p.stat().st_mtime > at + 1]
 
 
 def cmd_export(args):
@@ -379,6 +389,8 @@ def cmd_export(args):
     if not (d / "06-output" / "ranking.json").exists():
         sys.exit("Nothing scored yet: run `score` first.")
     lang = args.lang or localcfg.load().get("report_language", "vi")
+    for p in stale_since_score(d):
+        print(f"CHECK: {p} changed after the last `score`; these reports still show the old result")
     res = export.run(d, lang)
     print(f"Written to {res['dir']}:")
     for f in res["made"]:

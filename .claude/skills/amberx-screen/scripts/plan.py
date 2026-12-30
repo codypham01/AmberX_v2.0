@@ -33,6 +33,10 @@ def money(n) -> str:
     return f"{round(n):,}".replace(",", ".") + " đồng"
 
 
+def money_range(low, high) -> str:
+    return money(high) if low == high else f"{money(low).removesuffix(' đồng')} – {money(high)}"
+
+
 class VND(int):
     """An amount: reads as "3.500.000 đồng" in text, and stays a number in Excel."""
 

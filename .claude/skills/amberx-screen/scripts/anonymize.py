@@ -261,6 +261,14 @@ EDU_MAX_LINES = 8  # safety: an education block rarely runs longer; never mask w
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
+def plain(s: str) -> str:
+    """One written form for the same text, so a rule cannot be dodged by how a file stores it: NFC accents, full-width
+    digits and letters as normal ones, any space as a space, and no invisible or control characters."""
+    s = "".join(chr(ord(c) - 0xFEE0) if "\uff01" <= c <= "\uff5e" else c for c in unicodedata.normalize("NFC", s))
+    return "".join(" " if unicodedata.category(c) == "Zs" else c for c in s
+                   if c in "\n\t\r\f\v\x85" or unicodedata.category(c) not in ("Cf", "Cc", "Co", "Cs"))
+
+
 def strip_accents(s: str) -> str:
     s = s.replace("đ", "d").replace("Đ", "D")
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
@@ -327,8 +335,8 @@ def anonymize(cand_id: str, text: str, known_name: str | None = None, mask_grad_
     def bump(cat, n=1):
         counts[cat] = counts.get(cat, 0) + n
 
-    text = unicodedata.normalize("NFC", text)
-    known_name = unicodedata.normalize("NFC", known_name) if known_name else None
+    text = plain(text)
+    known_name = " ".join(plain(known_name).split()) if known_name else None
     name, name_source = known_name, ("csv" if known_name else None)
     lines_in = text.splitlines()
     if name is None:

@@ -17,7 +17,6 @@ from __future__ import annotations
 import copy
 import json
 import re
-import unicodedata
 from pathlib import Path
 
 import anonymize as an
@@ -61,7 +60,7 @@ def is_filled(text: str) -> bool:
 def mask(cid: str, text: str, name: str | None) -> tuple[str, list[str]]:
     """Masked notes and what the gate still finds. No CV-header rules here: a start date is not a birthday."""
     noop = lambda cat, n=1: None  # noqa: E731
-    body = "\n".join(an.mask_inline(ln, noop) for ln in unicodedata.normalize("NFC", text).splitlines()) + "\n"
+    body = "\n".join(an.mask_inline(ln, noop) for ln in an.plain(text).splitlines()) + "\n"
     body = an.mask_contacts(body, noop)
     if name:
         body = an.name_regex(name).sub(cid, body)

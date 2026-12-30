@@ -113,7 +113,7 @@ def check(post: dict, jd: str, band: dict | None = None, today: dt.date | None =
             if hi > 2 * lo:
                 warn("the salary range is wider than double; candidates cannot tell what to expect")
             if band and s.get("basis") == band["basis"] and (lo < band["min"] or hi > band["max"]):
-                block(f"the salary is outside the approved band ({plan.money(band['min'])} - {plan.money(band['max'])})")
+                block(f"the salary is outside the approved band ({plan.money_range(band['min'], band['max'])})")
             elif band and s.get("basis") != band["basis"]:
                 warn(f"the approved band is {band['basis']}, the post says {s.get('basis')}: check the figures")
     else:
@@ -134,7 +134,7 @@ def _salary(p: dict) -> str:
     if not s.get("show"):
         return t["talk"]
     if p["lang"] == "vi":
-        return f"{plan.money(s['min'])} - {plan.money(s['max'])}{t['month']} ({s['basis']})"
+        return f"{plan.money_range(s['min'], s['max'])}{t['month']} ({s['basis']})"
     return f"VND {s['min']:,.0f} - {s['max']:,.0f}{t['month']} ({s['basis']})"
 
 

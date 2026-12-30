@@ -165,9 +165,9 @@ def check(run: Path, t: dict, today: dt.date | None = None) -> list[tuple[str, s
         if gross < floor[t["region"]]:
             block(f"lương thấp hơn lương tối thiểu vùng {t['region']}: {plan.money(floor[t['region']])} ({floor['source']})")
         if start.isoformat() > p["known_until"]:
-            warn(f"số liệu lương tối thiểu chỉ chắc tới {p['known_until']}: kiểm tra lại quy định mới")
+            warn(f"số liệu lương tối thiểu chỉ chắc tới {day_vi(p['known_until'])}: kiểm tra lại quy định mới")
     if (today - plan.date(p["verified_on"])).days > STALE_DAYS:
-        warn(f"số liệu thuế, bảo hiểm kiểm tra lần cuối {p['verified_on']}: cập nhật references/vn-payroll.json")
+        warn(f"số liệu thuế, bảo hiểm kiểm tra lần cuối {day_vi(p['verified_on'])}: cập nhật references/vn-payroll.json")
     band = plan.load(run).get("salary_band")
     if not band:
         warn("chưa có khung lương được duyệt (`plan --salary-min --salary-max`)")
@@ -218,6 +218,10 @@ def history(run: Path, cid: str) -> list[dict]:
     return [r for r in rows if r["candidate_id"] == cid]
 
 
+def day_vi(iso: str) -> str:
+    return f"{plan.date(iso):%d/%m/%Y}"
+
+
 def report(run: Path, t: dict, found: list) -> str:
     cid, p = t["candidate_id"], law()
     L = [f"# Kiểm tra offer - {cid}", "",
@@ -229,7 +233,7 @@ def report(run: Path, t: dict, found: list) -> str:
     L += ["", f"Lương ứng viên mong muốn (lời khi gọi): {want or 'chưa có'}"]
     band = plan.load(run).get("salary_band")
     if band:
-        L.append(f"Khung được duyệt: {plan.money(band['min'])} - {plan.money(band['max'])} ({band['basis']})")
+        L.append(f"Khung được duyệt: {plan.money_range(band['min'], band['max'])} ({band['basis']})")
     if not any(lv == "block" for lv, _ in found):
         L += ["", "## Điều khoản", ""] + [f"- {x}" for x in terms_lines(t)]
         s, day, reg = t["salary"], plan.date(t["start_date"]), t["region"]
@@ -242,14 +246,14 @@ def report(run: Path, t: dict, found: list) -> str:
         g = s["amount"] if s["basis"] == "gross" else gross_for(s["amount"], day, reg, 0, p)
         L += ["", f"Chi phí công ty ước tính: {plan.money(g + insurance(g, day, reg, 'employer', p))}/tháng "
                   "(lương và bảo hiểm phần công ty; chưa gồm phụ cấp, thưởng, kinh phí công đoàn).",
-              "", f"Ước tính cho người cư trú, đóng bảo hiểm trên toàn bộ lương, chưa tính phụ cấp. Số liệu kiểm tra ngày {p['verified_on']}. "
+              "", f"Ước tính cho người cư trú, đóng bảo hiểm trên toàn bộ lương, chưa tính phụ cấp. Số liệu kiểm tra ngày {day_vi(p['verified_on'])}. "
                   "Không phải bảng lương hay tư vấn thuế; kế toán xác nhận trước khi cam kết số thực nhận.",
               "Nếu ký hợp đồng thử việc riêng dưới 3 tháng, thuế có thể bị khấu trừ 10% mỗi lần trả thay vì theo bảng trên."]
     rounds = history(run, cid)
     if rounds:
         L += ["", "## Các bản đã duyệt", "", "| Lần | Ngày | Lương | Bắt đầu |", "|---:|---|---:|---|"]
-        L += [f"| {i} | {r['ts'][:10]} | {plan.money(r['terms']['salary']['amount'])} ({r['terms']['salary']['basis']}) | "
-              f"{r['terms']['start_date']} |" for i, r in enumerate(rounds, 1)]
+        L += [f"| {i} | {day_vi(r['ts'][:10])} | {plan.money(r['terms']['salary']['amount'])} ({r['terms']['salary']['basis']}) | "
+              f"{day_vi(r['terms']['start_date'])} |" for i, r in enumerate(rounds, 1)]
     return "\n".join(L) + "\n"
 
 

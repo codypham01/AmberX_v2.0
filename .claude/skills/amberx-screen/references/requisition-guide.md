@@ -31,7 +31,7 @@ Worked example: `07-Pilot-Test-Run/03-config/requisition.json`. Full rules: `02-
 |---|---|
 | `mandatory_rule_id` | `mr_<snake_case>` |
 | `linked_criterion_id` | An existing `criterion_id` |
-| `condition` | Either `{"field": "<profile field>", "op": ">=", "value": N}` (deterministic, from the profile) or `{"source": "ai_finding"}` (you report met / not_met / unknown in `mandatory_findings`) |
+| `condition` | Either `{"field": "<profile field>", "op": ">=", "value": N}` (deterministic, from the profile) with `op` one of `>=`, `>`, `==`, or `{"source": "ai_finding"}` (you report met / not_met / unknown in `mandatory_findings`) |
 | `failure_action` | `hard_reject` (score capped at `hard_reject_ceiling`, the candidate is still shown) or `warning_only`. `score_penalty` (needs `penalty_pct`) only works when the user's formula has `score_penalty.enabled = true`; otherwise the engine treats it as a warning |
 | `unknown_treatment` | `treat_as_warning` (default) |
 

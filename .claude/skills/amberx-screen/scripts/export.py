@@ -194,7 +194,7 @@ def write_xlsx(data: dict, path: Path, t: dict, lang: str) -> bool:
         rows.append([c["rank"], c["id"], s["overall_score"], span(s, lang), tag(s, lang), s["confidence_score"],
                      s.get("known_criteria"), say("mandatory", s["mandatory_status"], lang), say("decision", d.get("decision"), lang),
                      say("stage", d.get("stage"), lang), d.get("reason", ""), s.get("evidence_coverage_pct"), *(by.get(n) for n in crits)])
-    office.add_sheet(wb, names[0], rows, [7, 12, 11, 13, 13, 9, 11, 16, 16, 13, 36, 14] + [13] * len(crits), tones=tone, bars=(t["score"], *crits))
+    office.add_sheet(wb, names[0], rows, [7, 12, 11, 13, 17, 9, 11, 16, 16, 13, 36, 14] + [13] * len(crits), tones=tone, bars=(t["score"], *crits))
 
     rows = [[t["cand"], t["crit"], t["weight"], t["state"], t["source"], t["raw"], t["contrib"], t["assess"], t["quotes"]]]
     for c in data["cands"]:

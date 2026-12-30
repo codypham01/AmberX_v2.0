@@ -71,7 +71,8 @@ Vẫn là phiên bản 2.0. Công thức, trọng số và các luật khoá c�
 | Giao diện | Mỗi file một kiểu; Word và Excel còn mã tiếng Anh như `needs_review` | HTML, Excel, Word, PDF dùng chung một bảng màu và một bộ nhãn tiếng Việt / tiếng Anh |
 | Rà soát 2026-12-30 | ZIP có mật khẩu làm dừng cả lượt; JD scan vẫn báo OK; người nhận offer rồi rút vẫn tính là đã tuyển; khoảng điểm không trừ phạt | Đã sửa, mỗi lỗi có một test |
 | Công thức nháp `amberx-evidence` | Thưởng theo số năm; kỹ năng chỉ có hoặc không; ở xa chỉ mất 5 điểm | Chấm theo độ mạnh của bằng chứng, địa điểm thành cờ "Hỏi trước", xếp nhóm gọi. Chỉ để so sánh (`trial`), công thức mặc định không đổi |
-| Kiểm thử | Làm tay | 88 test tự động trong `.claude/skills/amberx-screen/tests/` |
+| Khi file có lỗi | Một CV lỗi làm dừng cả lượt chấm | CV đó báo lỗi riêng, các CV khác vẫn có điểm; tiêu chí sai được giải thích rõ; báo cáo cũ hơn dữ liệu thì có cảnh báo |
+| Kiểm thử | Làm tay | 97 test tự động trong `.claude/skills/amberx-screen/tests/` |
 
 Lời ứng viên nói khi gọi mang nhãn `candidate_stated`. Tiêu chí cần chứng cứ thì bị giới hạn ở `evidence_inference_cap` (mặc định 70), và cuộc gọi không ghi đè điều CV đã nói rõ.
 

@@ -26,6 +26,8 @@ def make_sheet(run: Path) -> Path:
     ids = [r["candidate_id"] for r in ids if r["ai_processing"] == "approved"]
     ids.sort(key=lambda c: hashlib.sha256(f"{run.name}/{c}".encode()).hexdigest())  # stable, unrelated to score
     p = run / "10-blind-test" / "rank-sheet.csv"
+    if p.exists() and any((r.get("rank") or "").strip() for r in anonymize.read_csv(p)):
+        return p  # someone filled in the sheet itself: never write over their work
     p.parent.mkdir(exist_ok=True)
     with p.open("w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)

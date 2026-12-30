@@ -49,10 +49,15 @@ def tag(score: dict, lang: str = "vi") -> str:
     return say("group", score["group"], lang) if score.get("group") else say("band", score["band"], lang)
 
 
+def kind_of_years(field: str) -> str:
+    """sap_years -> SAP, project_management_years -> project management"""
+    return " ".join(w.upper() if len(w) <= 3 else w for w in field.removesuffix("_years").split("_"))
+
+
 def depth(d: dict, lang: str = "vi") -> str:
     last, name = d.get("last_used"), d["item"]
     if name.endswith("_years"):  # sap_years -> Kinh nghiệm SAP
-        kind = " ".join(w.upper() if len(w) <= 3 else w for w in name.removesuffix("_years").split("_"))
+        kind = kind_of_years(name)
         name = f"{kind} experience" if lang == "en" else f"Kinh nghiệm {kind}"
     return f"{name}: {say('depth', d['level'], lang)}" + (f" ({'gần nhất' if lang != 'en' else 'last'} {last})" if last else "")
 

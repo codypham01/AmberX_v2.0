@@ -14,8 +14,9 @@ import json
 from pathlib import Path
 
 import decisions as dec
+import labels
 
-INTAKE = """# Intake - {req}
+INTAKE = """# Trao đổi mở vị trí (intake) - {req}
 
 Ghi lại cuộc trao đổi với hiring manager trước khi soạn tiêu chí. Không ghi tên ứng viên nào.
 
@@ -36,30 +37,42 @@ Sau intake: Claude soạn `03-config/requisition.json` từ bảng này và JD, 
 """
 
 
+CLASS = {"mandatory": "bắt buộc", "preferred": "ưu tiên", "optional": "không bắt buộc"}
+WORDS = {"skills": "kỹ năng", "industries": "ngành", "certifications": "chứng chỉ", "degree": "bằng cấp", "field": "chuyên ngành", "fields": "chuyên ngành",
+         "language": "ngôn ngữ", "min_level": "từ mức", "level": "mức", "city": "thành phố", "cities": "thành phố", "country": "quốc gia", "work_mode": "hình thức"}
+VALUES = {"bachelor": "đại học", "college": "cao đẳng", "master": "thạc sĩ", "high_school": "trung học", "English": "tiếng Anh", "Japanese": "tiếng Nhật",
+          "Vietnam": "Việt Nam", "onsite": "tại văn phòng", "hybrid": "kết hợp", "remote": "từ xa"}
+
+
 def _expected(ev: dict) -> str:
+    """expected_value in words: {"min_sap_years": 5} -> "từ 5 năm kinh nghiệm SAP". A key without a word is shown as it is."""
     parts = []
     for k, v in (ev or {}).items():
-        parts.append(f"{k}: {', '.join(map(str, v)) if isinstance(v, list) else v}")
+        text = ", ".join(map(str, v)) if isinstance(v, list) else ("có" if v else "không") if isinstance(v, bool) else VALUES.get(v, v)
+        if k.startswith("min_") and k.endswith("_years"):
+            parts.append(f"từ {text} năm kinh nghiệm {labels.kind_of_years(k[4:])}")
+        else:
+            parts.append(f"{WORDS.get(k, k.replace('_', ' '))}: {text}")
     return "; ".join(parts) or "-"
 
 
 def kit(cfg: dict) -> str:
-    lines = [f"# Interview kit - {cfg['requisition_id']} - {cfg.get('job_title', '')}", "",
-             f"Dựa trên tiêu chí đã duyệt (criteria v{cfg.get('criteria_version')}). Cùng một bộ câu hỏi cho mọi ứng viên.",
+    lines = [f"# Bộ câu hỏi phỏng vấn - {cfg.get('job_title') or cfg['requisition_id']}", "",
+             f"{cfg['requisition_id']}. Dựa trên tiêu chí đã duyệt (bản {cfg.get('criteria_version')}). Cùng một bộ câu hỏi cho mọi ứng viên.",
              "Người phỏng vấn tự chấm theo thang 1-4 ở từng tiêu chí; Claude không chấm.",
              "Không hỏi về tuổi, giới tính, hôn nhân, con cái, sức khoẻ, tôn giáo, dân tộc, quê quán.", ""]
     for c in cfg.get("criteria") or []:
-        lines += [f"## {c['name']} ({c['weight_pct']}%, {c.get('classification', '')})",
+        lines += [f"## {c['name']} ({c['weight_pct']}%, {CLASS.get(c.get('classification'), c.get('classification') or '-')})", "",
                   f"Kỳ vọng: {_expected(c.get('expected_value'))}", "",
-                  "Câu hỏi (Claude soạn, 2-3 câu hành vi hoặc tình huống):", "1. TODO", "2. TODO", "",
-                  "Mốc chấm (Claude soạn, người phỏng vấn dùng):",
+                  "**Câu hỏi** (Claude soạn, 2-3 câu hành vi hoặc tình huống)", "", "1. TODO", "2. TODO", "",
+                  "**Mốc chấm** (Claude soạn, người phỏng vấn dùng)", "",
                   "| Mức | Bằng chứng trông như thế nào |", "|---|---|",
                   "| 1 - chưa đạt | TODO |", "| 2 - một phần | TODO |", "| 3 - đạt | TODO |", "| 4 - vượt | TODO |", ""]
     return "\n".join(lines)
 
 
 def debrief(cfg: dict, cid: str) -> str:
-    lines = [f"# Debrief - {cid} - {cfg['requisition_id']}", "",
+    lines = [f"# Tổng hợp phỏng vấn - {cid} - {cfg['requisition_id']}", "",
              "Dán ghi chú phỏng vấn vào mục Ghi chú (chỉ dùng mã ứng viên, không ghi tên). Claude xếp từng ý vào tiêu chí,",
              "ghi rõ ý nào chưa có bằng chứng và chỗ người phỏng vấn khác ý nhau. Điểm 1-4 do người phỏng vấn điền.", "",
              "## Ghi chú", "", "(dán ở đây)", "",

@@ -7,6 +7,7 @@ Used by amberx.py (`score` command) and by the pilot wrapper in
 07-Pilot-Test-Run/05-engine/score.py. Call load(run_dir) before anything else.
 """
 import json
+import operator
 import re
 import unicodedata
 from pathlib import Path
@@ -33,6 +34,7 @@ FORBIDDEN_CRITERIA = re.compile(r"\b(age|tuổi|gender|giới tính|sex|marital|
                                 r"quê quán|hometown|pregnan|thai)\b", re.I)
 FAILURE_ACTIONS = {"hard_reject", "score_penalty", "warning_only"}
 UNKNOWN_POLICIES = {"neutral_partial": None, "zero": "zero", "exclude_and_renormalize": "exclude"}
+OPS = {">=": operator.ge, ">": operator.gt, "==": operator.eq}
 YEARS_SOURCES = {"dates", "summary_statement_only", "none"}
 
 
@@ -60,6 +62,10 @@ def run_formula_path() -> Path:
     return ROOT / "03-config" / "formula.json"
 
 
+def number(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
 def check_config(require_approval: bool = True) -> list:
     """Problems with requisition.json that must block scoring. Empty list = OK."""
     errs = []
@@ -69,15 +75,21 @@ def check_config(require_approval: bool = True) -> list:
         errs.append("không có tiêu chí nào")
     if len(set(ids)) != len(ids):
         errs.append("criterion_id bị trùng")
-    total = sum(c.get("weight_pct", 0) for c in crits)
-    if abs(total - 100) > 0.01:
-        errs.append(f"tổng trọng số = {total}, phải bằng 100")
+    bad_w = [c.get("criterion_id") for c in crits if not number(c.get("weight_pct")) or not 0 <= c["weight_pct"] <= 100]
+    if bad_w:
+        errs.append(f"trọng số phải là số từ 0 đến 100: {bad_w}")
+    else:
+        total = sum(c["weight_pct"] for c in crits)
+        if abs(total - 100) > 0.01:
+            errs.append(f"tổng trọng số = {total}, phải bằng 100")
     for c in crits:
         if c.get("metric_type") not in METRIC_TYPES:
             errs.append(f"{c.get('criterion_id')}: metric_type lạ '{c.get('metric_type')}'")
         if (c.get("unknown_score_policy") or "neutral_partial") not in UNKNOWN_POLICIES:
             errs.append(f"{c.get('criterion_id')}: unknown_score_policy lạ '{c.get('unknown_score_policy')}', "
                         f"cần một trong {sorted(UNKNOWN_POLICIES)}")
+        if not c.get("name") or not isinstance(c.get("expected_value"), dict) or not isinstance(c.get("evidence_required"), bool):
+            errs.append(f"{c.get('criterion_id')}: cần name, expected_value và evidence_required (true/false)")
         if FORBIDDEN_CRITERIA.search(f"{c.get('name', '')} {c.get('criterion_id', '')}"):
             errs.append(f"{c.get('criterion_id')}: tiêu chí dựa trên thuộc tính được bảo vệ (SEP-2), không được phép")
     for r in CFG.get("mandatory_rules") or []:
@@ -87,7 +99,17 @@ def check_config(require_approval: bool = True) -> list:
             errs.append(f"{r.get('mandatory_rule_id')}: failure_action lạ")
         if r.get("failure_action") == "score_penalty" and not r.get("penalty_pct"):
             errs.append(f"{r.get('mandatory_rule_id')}: score_penalty cần penalty_pct")
-    for k in ("requisition_id", "job_title", "band_thresholds", "evidence_inference_cap", "hard_reject_ceiling"):
+        cond = r.get("condition") or {}
+        if cond.get("source") != "ai_finding" and not (cond.get("field") and cond.get("op") in OPS and "value" in cond):
+            errs.append(f"{r.get('mandatory_rule_id')}: condition cần field, op ({', '.join(OPS)}) và value, hoặc source = ai_finding")
+        if not r.get("description") or not r.get("unknown_treatment"):
+            errs.append(f"{r.get('mandatory_rule_id')}: cần description và unknown_treatment")
+    th = CFG.get("band_thresholds") or {}
+    cuts = [th.get(b) for b in ("excellent", "strong", "good", "moderate")]
+    if not all(number(x) for x in cuts) or cuts != sorted(cuts, reverse=True):
+        errs.append("band_thresholds cần excellent ≥ strong ≥ good ≥ moderate")
+    for k in ("requisition_id", "job_title", "scoring_template", "criteria_version", "engine_version", "mandatory_rules",
+              "evidence_inference_cap", "hard_reject_ceiling"):
         if k not in CFG:
             errs.append(f"thiếu trường {k}")
     if require_approval and not (CFG.get("approval") or {}).get("approved_at"):
@@ -138,6 +160,38 @@ def norm(s: str) -> str:
 
 
 # ---------------------------------------------------------------- validation (04 §4.2)
+def depth_problem(a: dict, crit: dict) -> str | None:
+    """What is wrong with the evidence levels of one criterion, from a CV or a call. Formulas without them don't look."""
+    if not FORMULA.get("evidence") or crit["metric_type"] not in DEPTH_TYPES:
+        return None
+    rows = a.get("depth") or []
+    if not isinstance(rows, list) or not all(isinstance(d, dict) for d in rows):
+        return "depth phải là danh sách"
+    known = [item for item, _ in required_items(crit, {})]
+    for d in rows:
+        if d.get("level") not in DEPTH or not (d.get("last_used") is None or number(d["last_used"])):
+            return f"depth sai level hoặc last_used: {d.get('item')}"
+        if d.get("item") not in known:
+            return f"depth có item lạ {d.get('item')!r}, cần đúng một trong {known}"
+    return None
+
+
+def shape_problem(a: dict) -> str | None:
+    """The parts the report needs, so one malformed analysis fails alone instead of stopping the whole run."""
+    for k in ("strengths", "weaknesses", "missing_requirements", "why_not_items", "mandatory_findings"):
+        if not isinstance(a.get(k), list) or not all(isinstance(x, dict) for x in a[k]):
+            return f"{k} phải là danh sách các object"
+    need = {"strengths": ("text", "provenance"), "weaknesses": ("text", "provenance"), "why_not_items": ("text", "type"),
+            "missing_requirements": ("requirement", "note", "provenance"), "mandatory_findings": ("rule_id", "status", "note")}
+    for k, fields in need.items():
+        for x in a[k]:
+            if any(not isinstance(x.get(f), str) for f in fields) or x.get("provenance", "missing") not in PROVS or x.get("status", "met") not in RULE_ST_VI:
+                return f"{k}: cần {', '.join(fields)} đúng giá trị cho phép"
+    if a.get("recommendation") not in REC_VI or a.get("model_confidence") not in LEVEL_VI or not isinstance(a.get("recommendation_rationale"), str):
+        return f"recommendation ({', '.join(REC_VI)}), recommendation_rationale hoặc model_confidence ({', '.join(LEVEL_VI)}) sai"
+    return None
+
+
 def validate(analysis: dict, ai_cv: str):
     log = []
     keys = set(analysis)
@@ -152,12 +206,13 @@ def validate(analysis: dict, ai_cv: str):
     for a in analysis["criterion_assessments"]:
         if a["match_state"] not in STATES or a["provenance"] not in PROVS:
             return None, [f"V2 schema_failed: giá trị enum sai ở {a['criterion_id']}"]
-    types = {c["criterion_id"]: c["metric_type"] for c in CFG["criteria"]}
+    if why := shape_problem(analysis):
+        return None, [f"V2 schema_failed: {why}"]
+    by_crit = {c["criterion_id"]: c for c in CFG["criteria"]}
     for a in analysis["criterion_assessments"]:
-        for d in a.get("depth") or []:
-            if d.get("level") not in DEPTH or not isinstance(d.get("last_used"), (int, type(None))):
-                return None, [f"V2 schema_failed: depth sai ở {a['criterion_id']}: {d.get('item')}"]
-        if (FORMULA.get("evidence") and types[a["criterion_id"]] in DEPTH_TYPES and not a.get("depth")
+        if why := depth_problem(a, by_crit[a["criterion_id"]]):
+            return None, [f"V2 schema_failed: {a['criterion_id']}: {why}"]
+        if (FORMULA.get("evidence") and by_crit[a["criterion_id"]]["metric_type"] in DEPTH_TYPES and not a.get("depth")
                 and a["match_state"] in ("matched", "partially_matched")):
             return None, [f"V2 schema_failed: công thức này cần `depth` ở {a['criterion_id']} (analysis-contract.md); đọc lại CV và bổ sung"]
     log.append("V2 schema: đạt")
@@ -178,7 +233,7 @@ def validate(analysis: dict, ai_cv: str):
         kept = []
         for ev in a["evidence"]:
             total += 1
-            if norm(ev["quote"]) in cv_n:
+            if len(norm(ev["quote"])) >= 2 and norm(ev["quote"]) in cv_n:
                 kept.append(ev)
             else:
                 stripped += 1
@@ -209,6 +264,10 @@ def merge_call(cid: str, analysis: dict, prof: dict, log: list):
     call = mask_strings(json.loads(ap.read_text(encoding="utf-8")), masked)
     if any(pii.name_regex(n).search(json.dumps(call, ensure_ascii=False)) for n in VAULT_NAMES):
         raise ValueError("output AI chứa tên thật của ứng viên")
+    by_crit = {c["criterion_id"]: c for c in CFG["criteria"]}
+    for u in call.get("criterion_updates") or []:
+        if u.get("criterion_id") in by_crit and (why := depth_problem(u, by_crit[u["criterion_id"]])):
+            raise ValueError(f"{u['criterion_id']}: {why}")
     a2, p2, rec, clog = calls.merge(analysis, prof, call, np.read_text(encoding="utf-8"), norm)
     log.extend(clog)
     log.append(f"Cuộc gọi: cập nhật {len(rec['applied'])} mục, {len(rec['conflicts'])} chỗ mâu thuẫn với CV")
@@ -281,12 +340,13 @@ def scored_criteria() -> list:
     return [{**c, "weight_pct": round(100 * c["weight_pct"] / total, 4)} for c in keep] if total else crits
 
 
-def group_of(final, status, needs_review, ask_first, rules_open):
-    """Whom to call first. Same rule as groupOf() in assets/report.html."""
+def group_of(final, best, status, needs_review, ask_first, rules_open):
+    """Whom to call first. A call is for clarifying only when the best possible outcome would reach the first group.
+    Same rule as groupOf() in assets/report.html."""
     g = FORMULA["groups"]
     if status == "failed_hard":
         return "not_fit"
-    if needs_review or final >= g["call_first_min"] and (ask_first or rules_open):
+    if needs_review and best >= g["call_first_min"] or final >= g["call_first_min"] and (ask_first or rules_open):
         return "call_clarify"
     return "call_first" if final >= g["call_first_min"] else "backup" if final >= g["backup_min"] else "not_fit"
 
@@ -342,7 +402,7 @@ def eval_rule(rule, prof, findings):
         if v is None:
             st, note = "unknown", f"thiếu dữ liệu {cond['field']}"
         else:
-            ok = {">=": v >= cond["value"], ">": v > cond["value"], "==": v == cond["value"]}[cond["op"]]
+            ok = OPS[cond["op"]](v, cond["value"])
             st, note = ("met" if ok else "not_met"), f"{cond['field']} = {v} (yêu cầu {cond['op']} {cond['value']})"
     if st == "met":
         outcome = "passed"
@@ -455,7 +515,7 @@ def compute(cand_id, analysis, prof, thresholds=None):
     if F.get("groups"):
         extra["ask_first"] = any(x["match_state"] != "matched" for x in extra.get("logistics") or [])
         extra["rules_open"] = any(f["status"] == "unknown" for f in mf)
-        extra["group"] = group_of(final, m_status, needs_review, extra["ask_first"], extra["rules_open"])
+        extra["group"] = group_of(final, hi, m_status, needs_review, extra["ask_first"], extra["rules_open"])
     known_w = round(known_w, 1)
 
     return {**extra, "candidate_id": cand_id, "requisition_id": CFG["requisition_id"], "criteria_version": CFG["criteria_version"],
@@ -523,11 +583,12 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     # batch summary
     w("## 1. Tóm tắt đợt")
     w("")
-    counts = {b: sum(1 for r in results.values() if r["band"] == b) for b in BAND_VI}
-    w("| Band | Số ứng viên |")
+    names, by, head = (labels.table("group"), "group", "Nhóm") if FORMULA.get("groups") else (BAND_VI, "band", "Band")
+    counts = {b: sum(1 for r in results.values() if r[by] == b) for b in names}
+    w(f"| {head} | Số ứng viên |")
     w("|---|---:|")
     for b, n in counts.items():
-        w(f"| {BAND_VI[b]} | {n} |")
+        w(f"| {names[b]} | {n} |")
     w(f"| **Tổng** | **{sum(counts.values())}** |")
     w("")
     n = len(results)
@@ -546,15 +607,13 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
 
     w("## 2. Bảng xếp hạng")
     w("")
-    w("| Hạng | Ứng viên | Điểm (khoảng) | Band | Tiêu chí có dữ liệu | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |")
+    w(f"| Hạng | Ứng viên | Điểm (khoảng) | {head} | Tiêu chí có dữ liệu | Độ tin cậy | Độ phủ bằng chứng | Yêu cầu bắt buộc | Khuyến nghị (tham khảo) |")
     w("|---:|---|---:|---|---:|---|---:|---|---|")
     for k, cid in enumerate(ranking, 1):
         r = results[cid]
-        w(f"| {k} | {cid} | **{fmt_score(r)}** | {BAND_VI[r['band']]} | {r['known_criteria']} | {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) | {fmt(r['evidence_coverage_pct'])}% | {MSTAT_VI[r['mandatory_status']]} | {REC_VI[r['_analysis']['recommendation']]} |")
+        w(f"| {k} | {cid} | **{fmt_score(r)}** | {names[r[by]]} | {r['known_criteria']} | {LEVEL_VI[r['confidence_level']]} ({r['confidence_score']}) | {fmt(r['evidence_coverage_pct'])}% | {MSTAT_VI[r['mandatory_status']]} | {REC_VI[r['_analysis']['recommendation']]} |")
     w("")
     if any(r.get("group") for r in results.values()):
-        w("**Nhóm gọi:** " + " · ".join(f"{cid}: {labels.say('group', results[cid]['group'])}" for cid in ranking))
-        w("")
         w("Trong cùng một nhóm, chênh vài điểm coi như ngang nhau.")
         w("")
     order_note = (" Ứng viên \"Cần xem xét\" (CV ít thông tin hoặc yêu cầu bắt buộc chưa xác minh) xếp sau người đã đủ thông tin; điểm của họ không bị trừ."
@@ -587,7 +646,7 @@ def build_report(results, ranking, val_logs, inv_logs, privacy):
     for k, cid in enumerate(ranking, 1):
         r, a = results[cid], results[cid]["_analysis"]
         w("")
-        w(f"### {k}. {cid} · {fmt_score(r)}/100 · {BAND_VI[r['band']]}")
+        w(f"### {k}. {cid} · {fmt_score(r)}/100 · {names[r[by]]}")
         w("")
         if r["needs_review"]:
             w(f"**Cần xem xét** (điểm không bị trừ; band theo điểm là {BAND_VI[r['score_band']]}): " + "; ".join(r["review_reasons"]) + ".")
@@ -730,12 +789,16 @@ def main(run_dir, require_approval=True, formula=None, refresh_formula=False):
         prof = PROFILES[cid]
         before, call_rec = None, None
         try:
+            before = compute(cid, analysis, prof)
+        except (KeyError, TypeError, ValueError, AttributeError) as e:
+            problems.append(f"{cid}: không tính được điểm: {type(e).__name__} {e}")
+            continue
+        try:
             merged = merge_call(cid, analysis, prof, log)
         except (KeyError, TypeError, ValueError, AttributeError) as e:
             problems.append(f"{cid}: cuộc gọi không dùng được, chấm theo CV: {e}")
             merged = None
         if merged:
-            before = compute(cid, analysis, prof)
             analysis, prof, call_rec = merged
         score = compute(cid, analysis, prof)
         inv_logs[cid] = check_invariants(score, analysis, prof)

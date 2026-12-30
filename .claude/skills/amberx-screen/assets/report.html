@@ -43,6 +43,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:va
 .sliders label span{display:flex;justify-content:space-between;gap:8px}.sliders input{width:100%;accent-color:var(--mark)}
 .detail table{min-width:480px}.empty{padding:28px 18px;color:var(--mute)}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.detail{position:static;max-height:none;padding:18px 16px}}
+@media(max-width:600px){.funnel{grid-template-columns:1fr;gap:6px;padding:14px 16px}.funnel li{display:grid;grid-template-columns:7.5rem 1fr 1.8rem;gap:10px;align-items:center}
+.funnel b{order:3;font-size:15px;text-align:right}.funnel .track{order:2;margin:0}.bar input[type=search]{width:100%}.w{display:block}.w i{display:none}}
 @media print{.bar,.sim{display:none!important}.grid{display:block}.detail{position:static;max-height:none;border:0;padding:20px 0;overflow:visible}.list{break-inside:avoid}}
 </style>
 </head>
@@ -98,7 +100,7 @@ let band = "", sel = D.cands.length ? D.cands[0].id : null, picked = new Set(), 
 const simulated = () => D.criteria.some(c => weights[c.id] !== c.weight);
 const ORDER = ["call_first", "call_clarify", "backup", "not_fit"], WARN = ["needs_review", "call_clarify"];
 // Same rule as score.py group_of().
-const groupOf = (c, s) => c.mandatory === "failed_hard" ? "not_fit" : c.needsReview || s >= D.groups.call_first_min && c.open ? "call_clarify"
+const groupOf = (c, s, best) => c.mandatory === "failed_hard" ? "not_fit" : c.needsReview && best >= D.groups.call_first_min || s >= D.groups.call_first_min && c.open ? "call_clarify"
   : s >= D.groups.call_first_min ? "call_first" : s >= D.groups.backup_min ? "backup" : "not_fit";
 const chip = b => el("span", {className: "chip " + (WARN.includes(b) ? "warn" : b === "call_first" ? "good" : "")}, T.B[b]);
 const bandOf = s => ["excellent", "strong", "good", "moderate"].find(b => s >= D.bands[b]) || "low";
@@ -116,7 +118,7 @@ function rescore(c) {
   }
   s *= c.factor; lo *= c.factor; hi *= c.factor;
   if (c.mandatory === "failed_hard") { s = Math.min(s, D.ceiling); lo = Math.min(lo, D.ceiling); hi = Math.min(hi, D.ceiling); }
-  return {c, score: s, range: c.range && hi > lo ? [lo, hi] : null, band: D.groups ? groupOf(c, s) : c.needsReview ? "needs_review" : bandOf(s)};
+  return {c, score: s, range: c.range && hi > lo ? [lo, hi] : null, band: D.groups ? groupOf(c, s, hi) : c.needsReview ? "needs_review" : bandOf(s)};
 }
 function ranked() {
   const r = D.cands.map(rescore);
@@ -179,9 +181,9 @@ function drawDetail() {
     c.before ? el("p", {className: "num"}, `${fmt(c.before.overall_score)} → ${fmt(c.score)} · ${c.before.known_criteria} → ${c.known} ${T.data}`) : null,
     el("dl", {}, c.logistics.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
   if (c.conflicts.length) kids.push(el("div", {className: "box"}, el("p", {className: "warn"}, "! " + T.conflict), list(c.conflicts.map(x =>
-    `${(crit[x.criterion_id] || {}).name || x.rule_id || x.field}: ${T.cv} ${T.S[x.cv_state] || x.cv_state}, ${T.said} ${T.S[x.call_state] || x.call_state} (“${x.quote}”)`))));
+    `${x.name}: ${T.cv} ${T.S[x.cv_state] || x.cv_state}, ${T.said} ${T.S[x.call_state] || x.call_state} (“${x.quote}”)`))));
   kids.push(el("h3", {}, T.crit), ...c.items.map(i => el("details", {},
-    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute"}, ` · ${fmt(weights[i.id])}% ${T.weight}`)), state(i.state), el("span", {className: "num pts"}, fmt(i.raw))),
+    el("summary", {}, el("span", {className: "top"}, el("span", {}, crit[i.id].name, el("span", {className: "small mute w"}, el("i", {}, " · "), `${fmt(weights[i.id])}% ${T.weight}`)), state(i.state), el("span", {className: "num pts"}, fmt(i.raw))),
       track(i.state === "unknown" ? 0 : i.raw, null)),
     i.text ? el("p", {}, i.text) : null,
     i.depth.length ? list(i.depth) : null,

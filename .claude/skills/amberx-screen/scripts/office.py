@@ -17,8 +17,13 @@ FONT_CANDIDATES = [r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\segoeui.ttf
                    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"]
 
 
+# Word and Excel refuse a file that holds one of these, and a CV can carry them over from a PDF.
+_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
 def safe_cell(v):
     """Spreadsheet formula injection guard: text never starts a cell with = + - @. A lone "-" is just "none"."""
+    v = _ILLEGAL.sub("", v) if isinstance(v, str) else v
     if isinstance(v, str) and v != "-" and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + v
     return v
@@ -123,7 +128,7 @@ def write_docx(content: list[tuple], path: Path, footer: str = "", tones: dict[s
     """A .docx with the standard library: real heading styles, bullets, tables whose header repeats, page numbers."""
     def run(text, props=""):
         look = f"<w:rPr>{props}</w:rPr>" if props else ""
-        return f'<w:r>{look}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>'
+        return f'<w:r>{look}<w:t xml:space="preserve">{escape(_ILLEGAL.sub("", text))}</w:t></w:r>'
 
     def para(sid, text, ppr="", props=""):
         return f'<w:p><w:pPr><w:pStyle w:val="{sid}"/>{ppr}</w:pPr>{run(text, props) if text else ""}</w:p>'
