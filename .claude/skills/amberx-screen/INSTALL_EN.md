@@ -12,8 +12,8 @@ Works with any Claude account. Nothing in the repo is tied to one person or one 
 ## 2. Get the code
 
 ```
-git clone https://github.com/codypham01/AmberX.git
-cd AmberX
+git clone https://github.com/codypham01/AmberX_v2.0.git
+cd AmberX_v2.0
 ```
 
 If the repo is private, its owner must add your GitHub account as a collaborator.

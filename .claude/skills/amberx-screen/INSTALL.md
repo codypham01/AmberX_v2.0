@@ -12,8 +12,8 @@ Dùng được với bất kỳ tài khoản Claude nào. Không có gì trong r
 ## 2. Lấy code
 
 ```
-git clone https://github.com/codypham01/AmberX.git
-cd AmberX
+git clone https://github.com/codypham01/AmberX_v2.0.git
+cd AmberX_v2.0
 ```
 
 Nếu repo để private, chủ repo phải thêm tài khoản GitHub của bạn làm collaborator.

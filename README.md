@@ -1,54 +1,55 @@
 # AmberX 2.0
 
-**Trợ lý tuyển dụng chạy trong Claude Code: đọc CV đã ẩn danh, chấm điểm có trích dẫn, và soạn sẵn các việc từ JD đến offer.**
-Recruiter duyệt tiêu chí và ra mọi quyết định. AmberX không tự loại ai, không tự gửi hay đăng gì.
+**A recruiting assistant that runs in Claude Code: it reads anonymised CVs, scores them with quoted evidence, and drafts the work from JD to offer.**
+The recruiter approves the criteria and makes every decision. AmberX never rejects anyone by itself, and never sends or posts anything.
 
-[English](README_EN.md) · [Cài đặt](.claude/skills/amberx-screen/INSTALL.md) · [2.0 có gì](05-Product-Strategy/06-amberx-2.0.md) · [Toàn bộ quy trình](.claude/skills/amberx-screen/SKILL.md)
+[Tiếng Việt](README_VI.md) · [Install](.claude/skills/amberx-screen/INSTALL_EN.md) · [What is in 2.0](05-Product-Strategy/06-amberx-2.0_EN.md) · [The full workflow](.claude/skills/amberx-screen/SKILL.md)
 
 > [!IMPORTANT]
-> Mới chạy trên dữ liệu giả lập. Chưa dùng với ứng viên thật trước khi có thử mù với recruiter và ý kiến luật sư.
+> It has only run on simulated data. Do not use it on real candidates before a blind test with recruiters and legal advice.
 
-## Bắt đầu
+## Get started
 
 ```
-git clone https://github.com/codypham01/AmberX.git
-cd AmberX
+git clone https://github.com/codypham01/AmberX_v2.0.git
+cd AmberX_v2.0
 pip install -r .claude/skills/amberx-screen/requirements.txt
 python -I .claude/skills/amberx-screen/scripts/amberx.py setup
 ```
 
-Mở thư mục này trong Claude Code rồi nói việc cần làm, ví dụ "chấm điểm CV cho vị trí Senior SAP Consultant". Claude chạy các lệnh và dừng lại hỏi ở những chỗ cần bạn duyệt.
+Open this folder in Claude Code and say what you need, for example "screen these CVs for the Senior SAP Consultant role". Claude runs the commands and stops to ask wherever your approval is needed.
 
-## Làm được gì
+## What it does
 
-| Bước | Bạn nói | Kết quả |
+| Step | You say | You get |
 |---|---|---|
-| Mở vị trí | "intake với hiring manager", "kiểm tra JD này" | Bộ câu hỏi intake, cảnh báo chữ phân biệt đối xử và thông tin thiếu |
-| Đăng tin | "soạn tin tuyển" | Năm bản: LinkedIn, job board, mạng xã hội, giới thiệu nội bộ, trang tuyển dụng |
-| Sàng lọc | "chấm điểm CV" | CV được ẩn danh, chấm theo tiêu chí bạn duyệt, mỗi điểm có trích dẫn |
-| Xem kết quả | "xuất báo cáo" | Trang HTML mở offline, Excel, Word, PDF, CSV |
-| Gọi sàng lọc | "chuẩn bị phiếu gọi" | Câu hỏi cho từng người; ghi chú cuộc gọi được đưa lại vào điểm |
-| Phỏng vấn | "bộ câu hỏi phỏng vấn" | Câu hỏi theo tiêu chí, phiếu chấm, mẫu debrief |
-| Offer | "soạn offer" | So khung lương và luật, ước tính thực nhận, thư offer Word |
-| Liên hệ | "soạn thư mời phỏng vấn" | Bản nháp email và file lịch để bạn tự gửi |
-| Báo cáo | "báo cáo tuyển dụng", "chi phí tuyển" | Phễu, thời gian tuyển, chi phí mỗi người, hiệu quả từng kênh |
+| Open the role | "intake with the hiring manager", "check this JD" | Intake questions, warnings on discriminatory wording and missing facts |
+| Post the job | "write the job post" | Five versions: LinkedIn, job boards, social media, referrals, careers page |
+| Screen | "screen these CVs" | Anonymised CVs scored on criteria you approved, with a quote behind each score |
+| Read the results | "export the report" | An HTML page that opens offline, Excel, Word, PDF, CSV |
+| Phone screen | "prepare the call sheets" | Questions for each person; call notes feed back into the score |
+| Interview | "interview kit" | Questions by criterion, scorecards, a debrief template |
+| Offer | "draft an offer" | Checks against the salary band and the law, take-home estimate, Word letter |
+| Contact | "draft the interview invitation" | An email draft and a calendar file for you to send |
+| Report | "recruiting report", "hiring costs" | Funnel, time to fill, cost per hire, results by channel |
+| Learn | "do the scores match my decisions?" | Where scores and your decisions disagree; one small formula change to approve once there is enough data |
 
-## Nguyên tắc
+## Principles
 
-- **Riêng tư:** tên, liên hệ và thông tin nhạy cảm được che trước khi Claude đọc. Báo cáo chỉ có mã `CAND-…`.
-- **Có bằng chứng:** nhận xét phải kèm câu trích nguyên văn từ CV. Không tìm thấy câu đó thì tiêu chí thành "chưa rõ".
-- **Điểm do công thức tính**, không phải do Claude cho. Cùng đầu vào thì cùng kết quả.
-- **Con người quyết định:** tiêu chí, công thức, offer và quyết định đều cần bạn duyệt và được ghi lại.
+- **Private:** names, contacts and sensitive details are masked before Claude reads anything. Reports hold only `CAND-…` ids.
+- **Evidence:** every assessment needs a word-for-word quote from the CV. If the quote is not there, the criterion becomes "unknown".
+- **A formula computes the score**, not Claude. The same input gives the same result.
+- **People decide:** criteria, formula, offers and decisions all need your approval and are logged.
 
-## Trong repo
+## In this repo
 
-| Thư mục | Nội dung |
+| Folder | Holds |
 |---|---|
-| [`.claude/skills/amberx-screen`](.claude/skills/amberx-screen/SKILL.md) | Phần chạy được: quy trình, code, công thức, test |
-| [`01-User-Requirements`](01-User-Requirements) · [`02-BA-Specification`](02-BA-Specification) · [`03-Workflows`](03-Workflows) | Yêu cầu, đặc tả và quy trình của sản phẩm |
-| [`04-User-Guide`](04-User-Guide) | Hướng dẫn sử dụng theo vai trò |
-| [`05-Product-Strategy`](05-Product-Strategy/README.md) | Vì sao chọn phạm vi này, các nghiên cứu và khảo sát |
-| [`06-Database-Reference`](06-Database-Reference/README.md) | So sánh các lựa chọn database cho giai đoạn sau |
-| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README.md) | Một lượt chạy đầy đủ trên dữ liệu giả lập |
+| [`.claude/skills/amberx-screen`](.claude/skills/amberx-screen/SKILL.md) | The part that runs: workflow, code, formula, tests |
+| [`01-User-Requirements`](01-User-Requirements) · [`02-BA-Specification`](02-BA-Specification) · [`03-Workflows`](03-Workflows) | Product requirements, specification and workflows |
+| [`04-User-Guide`](04-User-Guide) | User guides by role |
+| [`05-Product-Strategy`](05-Product-Strategy/README.md) | Why this scope, research and survey |
+| [`06-Database-Reference`](06-Database-Reference/README.md) | Database options for a later stage |
+| [`07-Pilot-Test-Run`](07-Pilot-Test-Run/README_EN.md) | One full run on simulated data |
 
-Dữ liệu chạy thật nằm trong `runs/`, không đưa lên Git.
+Real run data stays in `runs/`, which is not in Git.
